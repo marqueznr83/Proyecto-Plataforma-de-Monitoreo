@@ -398,9 +398,23 @@ export async function runTelemetryCheck() {
       }
     } catch (e) {}
 
-    // Process alerts dispatch
+    // Process alerts dispatch (Compact 2-line header for rear/lock screen + sleek card)
     const plantName = escapeHtml(telemetryData.plantName);
     const newNotified = [...globalNotifiedAlerts];
+    const vacDisplay = Number(vac).toFixed(1).replace(/\.0$/, "");
+    const facDisplay = Number(fac).toFixed(1);
+    const batVDisplay = Number(batteryVoltage).toFixed(1);
+    const loadW = Math.round(houseLoad);
+    const solarShort = ppv >= 1000
+      ? `☀️ ${(ppv / 1000).toFixed(2)} kW`
+      : (ppv > 0 ? `☀️ ${ppv} W` : (vpv > 0 ? `☀️ ${Number(vpv).toFixed(1)} V` : "☀️ 0 W"));
+    const solarDetail = vpv > 0 ? `${ppv} W · ${Number(vpv).toFixed(1)} V` : `${ppv} W`;
+    const nowTimeStr = now.toLocaleTimeString("es-VE", {
+      timeZone: "America/Caracas",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
+    });
 
     // 1. Send New Alerts
     for (const alert of currentAlerts) {
@@ -408,39 +422,37 @@ export async function runTelemetryCheck() {
         let msg = "";
         if (alert.id === "ac_outage") {
           acOutageStartTime = Date.now();
-          msg = `🚨 <b>CORTE DE LUZ – ${plantName}</b>\n` +
-                `━━━━━━━━━━━━━━━━━━\n` +
-                `• Red Comercial: Sin suministro (0 V)\n` +
-                `• Batería: ${batterySOC}% (${batteryVoltage} V)\n` +
-                `• Consumo Casa: ${Math.round(houseLoad)} W\n` +
-                `━━━━━━━━━━━━━━━━━━\n` +
-                `Respaldo por batería activo.`;
+          const backupLabel = (ppv > 0 || vpv > 0) ? "Batería + Solar activo" : "Respaldo por batería activo";
+          msg =
+            `🔴 <b>CORTE DE LUZ</b> · 0 V\n` +
+            `🔋 ${batterySOC}% (${batVDisplay} V) · ${solarShort} · 🏠 ${loadW} W\n\n` +
+            `<blockquote><b>Respaldo:</b> ${backupLabel}\n` +
+            `<b>Paneles PV:</b> ${solarDetail}\n` +
+            `<b>Planta:</b> ${plantName} · ${nowTimeStr}</blockquote>`;
         } else if (alert.id === "bat_critical") {
-          msg = `🔴 <b>BATERÍA CRÍTICA (${batterySOC}%) – ${plantName}</b>\n` +
-                `━━━━━━━━━━━━━━━━━━\n` +
-                `• Voltaje: ${batteryVoltage} V\n` +
-                `• Consumo: ${Math.round(houseLoad)} W\n` +
-                `━━━━━━━━━━━━━━━━━━\n` +
-                `¡Alerta! Nivel de batería críticamente bajo.`;
+          msg =
+            `🔴 <b>BATERÍA CRÍTICA</b> · ${batterySOC}% (${batVDisplay} V)\n` +
+            `⚡ Red: ${vacDisplay} V · ${solarShort} · 🏠 ${loadW} W\n\n` +
+            `<blockquote><b>Urgente:</b> Nivel de carga críticamente bajo.\n` +
+            `<b>Planta:</b> ${plantName} · ${nowTimeStr}</blockquote>`;
         } else if (alert.id === "bat_low") {
-          msg = `🟠 <b>BATERÍA BAJA (${batterySOC}%) – ${plantName}</b>\n` +
-                `━━━━━━━━━━━━━━━━━━\n` +
-                `• Voltaje: ${batteryVoltage} V\n` +
-                `• Consumo: ${Math.round(houseLoad)} W\n` +
-                `━━━━━━━━━━━━━━━━━━\n` +
-                `Se sugiere moderar el consumo.`;
+          msg =
+            `🟠 <b>BATERÍA BAJA</b> · ${batterySOC}% (${batVDisplay} V)\n` +
+            `⚡ Red: ${vacDisplay} V · ${solarShort} · 🏠 ${loadW} W\n\n` +
+            `<blockquote><b>Aviso:</b> Se sugiere moderar el consumo.\n` +
+            `<b>Planta:</b> ${plantName} · ${nowTimeStr}</blockquote>`;
         } else if (alert.id === "ac_low_vac") {
-          msg = `⚠️ <b>BAJO VOLTAJE EN RED AC – ${plantName}</b>\n` +
-                `━━━━━━━━━━━━━━━━━━\n` +
-                `• Voltaje de Red: ${vac} V (Umbral: &lt;195 V)\n` +
-                `• Batería: ${batterySOC}% (${batteryVoltage} V)\n` +
-                `━━━━━━━━━━━━━━━━━━`;
+          msg =
+            `⚠️ <b>BAJO VOLTAJE AC</b> · ${vacDisplay} V\n` +
+            `🔋 ${batterySOC}% (${batVDisplay} V) · ${solarShort}\n\n` +
+            `<blockquote><b>Detalle:</b> Tensión inferior a 195 V.\n` +
+            `<b>Planta:</b> ${plantName} · ${nowTimeStr}</blockquote>`;
         } else if (alert.id === "ac_high_vac") {
-          msg = `🚨 <b>SOBREVOLTAJE EN RED AC – ${plantName}</b>\n` +
-                `━━━━━━━━━━━━━━━━━━\n` +
-                `• Voltaje de Red: ${vac} V (Peligro: &gt;250 V)\n` +
-                `• Batería: ${batterySOC}% (${batteryVoltage} V)\n` +
-                `━━━━━━━━━━━━━━━━━━`;
+          msg =
+            `🔴 <b>SOBREVOLTAJE AC</b> · ${vacDisplay} V\n` +
+            `🔋 ${batterySOC}% (${batVDisplay} V) · ${solarShort}\n\n` +
+            `<blockquote><b>Detalle:</b> Tensión peligrosa (&gt;250 V).\n` +
+            `<b>Planta:</b> ${plantName} · ${nowTimeStr}</blockquote>`;
         }
 
         if (msg) {
@@ -461,19 +473,19 @@ export async function runTelemetryCheck() {
             durationStr = diffMin >= 60 ? `${Math.floor(diffMin / 60)}h ${diffMin % 60} min` : (diffMin > 0 ? `${diffMin} min` : "menos de 1 min");
             acOutageStartTime = null;
           }
-          const restoreMsg = `✅ <b>LUZ RESTABLECIDA – ${plantName}</b>\n` +
-                             `━━━━━━━━━━━━━━━━━━\n` +
-                             `• Red Comercial: ${vac} V • ${fac} Hz\n` +
-                             `• Duración del Corte: ${durationStr}\n` +
-                             `• Batería: ${batterySOC}% (${batteryVoltage} V)\n` +
-                             `━━━━━━━━━━━━━━━━━━`;
+          const restoreMsg =
+            `🟢 <b>LUZ RESTABLECIDA</b> · ${vacDisplay} V\n` +
+            `⏱️ Corte: ${durationStr} · 🔋 ${batterySOC}% · ${solarShort}\n\n` +
+            `<blockquote><b>Red AC:</b> ${vacDisplay} V · ${facDisplay} Hz\n` +
+            `<b>Batería:</b> ${batterySOC}% (${batVDisplay} V)\n` +
+            `<b>Planta:</b> ${plantName} · ${nowTimeStr}</blockquote>`;
           await sendTelegramMessage(restoreMsg);
         } else if (alertId === "bat_critical") {
-          const batMsg = `🔋 <b>BATERÍA SUPERÓ EL LÍMITE CRÍTICO (${batterySOC}%) – ${plantName}</b>\n` +
-                         `━━━━━━━━━━━━━━━━━━\n` +
-                         `• Voltaje: ${batteryVoltage} V\n` +
-                         `• Red Comercial: ${vac} V\n` +
-                         `━━━━━━━━━━━━━━━━━━`;
+          const batMsg =
+            `🟢 <b>BATERÍA RECUPERADA</b> · ${batterySOC}% (${batVDisplay} V)\n` +
+            `⚡ Red: ${vacDisplay} V · ${solarShort} · 🏠 ${loadW} W\n\n` +
+            `<blockquote><b>Estado:</b> Superó el límite crítico (30%).\n` +
+            `<b>Planta:</b> ${plantName} · ${nowTimeStr}</blockquote>`;
           await sendTelegramMessage(batMsg);
         }
 

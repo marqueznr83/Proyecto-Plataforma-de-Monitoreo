@@ -202,31 +202,42 @@ async function fetchGrowattOpenAPI(token, path, queryParams = {}, method = "GET"
 
 async function fetchLiveGrowattData(token) {
   const deviceSN = "AOE9CJC02D";
-  const plantName = "Residencial Sr. Nelson";
-  const inverterModel = "Growatt Inverter UPS";
+  const plantName = "Casa Nelson Márquez";
+  const inverterModel = "Growatt SPF 5000 ES";
 
   let batterySOC = 100;
-  let batteryVoltage = 53.3;
-  let temperature = 38.5;
+  let batteryVoltage = 54.3;
+  let temperature = 34.7;
   let vac = 230;
   let fac = 60.0;
   let pac = 0;
   let houseLoad = 800;
+  let vpv = 0;
+  let ppv = 0;
+  let ppvKW = 0;
+  let eToday = 0;
+  let eTotal = 103.4;
   let success = false;
 
   try {
     const storageData = await fetchGrowattOpenAPI(token, "/v1/device/storage/storage_last_data", {}, "POST", {
       storage_sn: deviceSN
     });
-    
+
     if (storageData) {
       batterySOC = storageData.capacity !== undefined ? storageData.capacity : (storageData.soc || 100);
-      batteryVoltage = storageData.vBat !== undefined ? Number(Number(storageData.vBat).toFixed(1)) : 53.3;
-      temperature = storageData.invTemperature !== undefined ? Number(Number(storageData.invTemperature).toFixed(1)) : (storageData.temperature ? Number(Number(storageData.temperature).toFixed(1)) : 38.5);
+      batteryVoltage = storageData.vBat !== undefined ? Number(Number(storageData.vBat).toFixed(1)) : 54.3;
+      temperature = storageData.invTemperature !== undefined ? Number(Number(storageData.invTemperature).toFixed(1)) : (storageData.temperature ? Number(Number(storageData.temperature).toFixed(1)) : 34.7);
       vac = storageData.vGrid !== undefined ? Number(Number(storageData.vGrid).toFixed(1)) : (storageData.vac1 ? Number(Number(storageData.vac1).toFixed(1)) : 230);
       fac = storageData.freqGrid !== undefined ? Number(Number(storageData.freqGrid).toFixed(2)) : 60.0;
       pac = storageData.outPutPower || 0;
       houseLoad = storageData.pLocal || storageData.loadPower || storageData.outPutPower || 800;
+
+      vpv = storageData.vpv !== undefined ? Number(Number(storageData.vpv).toFixed(1)) : (storageData.vpv2 !== undefined ? Number(Number(storageData.vpv2).toFixed(1)) : 0);
+      ppv = storageData.ppv !== undefined ? Math.round(Number(storageData.ppv)) : (storageData.pvPowerTotal !== undefined ? Math.round(Number(storageData.pvPowerTotal)) : 0);
+      ppvKW = Number((ppv / 1000).toFixed(2));
+      eToday = storageData.epvToday !== undefined ? Number(Number(storageData.epvToday).toFixed(2)) : (storageData.pv1EnergyToday !== undefined ? Number(Number(storageData.pv1EnergyToday).toFixed(2)) : (storageData.etoday !== undefined ? Number(Number(storageData.etoday).toFixed(2)) : 0));
+      eTotal = storageData.epvTotal !== undefined ? Number(Number(storageData.epvTotal).toFixed(1)) : (storageData.etotal !== undefined ? Number(Number(storageData.etotal).toFixed(1)) : 103.4);
       success = true;
     }
   } catch (storageErr) {
@@ -239,7 +250,7 @@ async function fetchLiveGrowattData(token) {
           vac = inverterData.vac1 !== undefined ? Number(Number(inverterData.vac1).toFixed(1)) : 230;
           fac = inverterData.fac !== undefined ? Number(Number(inverterData.fac).toFixed(2)) : 60.0;
           pac = inverterData.pac || 0;
-          temperature = inverterData.temp ? Number(Number(inverterData.temp).toFixed(1)) : 38.5;
+          temperature = inverterData.temp ? Number(Number(inverterData.temp).toFixed(1)) : 34.7;
           success = true;
         }
       } catch (invErr) {
@@ -260,9 +271,15 @@ async function fetchLiveGrowattData(token) {
     serialNumber: deviceSN,
     status: vac === 0 ? "CORTE DE LUZ" : "NORMAL",
     isOffline: false,
+    hasSolar: true,
     vac,
     fac,
     pac,
+    vpv,
+    ppv,
+    ppvKW,
+    eToday,
+    eTotal,
     batterySOC,
     batteryVoltage,
     houseLoad,
@@ -340,90 +357,76 @@ async function getLatestTelemetry() {
 
 function formatStatusReport(data) {
   const isOffline = data?.isOffline || false;
-  const plantName = escapeHtml(data?.plantName || "Residencial Sr. Nelson");
-  const model = escapeHtml(data?.inverterModel || "Growatt Inverter UPS");
+  const plantName = escapeHtml(data?.plantName || "Casa Nelson Márquez");
+  const model = escapeHtml(data?.inverterModel || "Growatt SPF 5000 ES");
   const sn = escapeHtml(data?.serialNumber || "AOE9CJC02D");
 
-  if (isOffline) {
-    return (
-      `⚡ <b>ESTADO GENERAL DEL SISTEMA</b>\n` +
-      `━━━━━━━━━━━━━━━━━━\n` +
-      `🏠 <b>Planta:</b> ${plantName}\n` +
-      `📡 <b>Conexión Inversor:</b> 🔴 <b>DESCONECTADO (Offline)</b>\n` +
-      `⚠️ <b>Detalle:</b> Módulo Wi-Fi sin enlace con servidores Growatt.\n` +
-      `━━━━━━━━━━━━━━━━━━\n` +
-      `🔌 <b>Red Eléctrica (AC):</b> ⚠️ Sin telemetría en vivo\n` +
-      `🔋 <b>Batería:</b> ⚠️ Sin telemetría en vivo\n` +
-      `━━━━━━━━━━━━━━━━━━\n` +
-      `🕒 <i>El sistema reintentará la conexión automáticamente en el siguiente ciclo.</i>`
-    );
-  }
-
-  const vac = data?.vac !== null && data?.vac !== undefined ? Number(data.vac) : 230;
-  const fac = data?.fac !== null && data?.fac !== undefined ? Number(data.fac) : 60;
-  const soc = data?.batterySOC !== null && data?.batterySOC !== undefined ? Math.round(data.batterySOC) : 100;
-  const vbat = data?.batteryVoltage !== null && data?.batteryVoltage !== undefined ? Number(data.batteryVoltage).toFixed(1) : "53.3";
-  const load = data?.houseLoad !== null && data?.houseLoad !== undefined ? Math.round(data.houseLoad) : 800;
-  const temp = data?.temperature !== null && data?.temperature !== undefined ? Number(data.temperature).toFixed(1) : "38.5";
-
-  // 1. Estado de la Red AC
-  let gridStatus = "";
-  if (vac === 0) {
-    gridStatus = `🚨 <b>SIN SUMINISTRO (CORTE DE LUZ • 0 V)</b>`;
-  } else if (vac < 195) {
-    gridStatus = `⚠️ <b>Bajo Voltaje (${vac} V • ${fac} Hz)</b>`;
-  } else if (vac > 250) {
-    gridStatus = `🚨 <b>Sobrevoltaje (${vac} V • ${fac} Hz)</b>`;
-  } else {
-    gridStatus = `🟢 <b>Conectada y Estable (${vac} V • ${fac} Hz)</b>`;
-  }
-
-  // 2. Estado de la Batería
-  let batIcon = "🔋";
-  let batLabel = "";
-  if (soc <= 30) {
-    batIcon = "🔴";
-    batLabel = `<b>${soc}% (Nivel Crítico)</b>`;
-  } else if (soc <= 60) {
-    batIcon = "🟠";
-    batLabel = `<b>${soc}% (Nivel Bajo)</b>`;
-  } else {
-    batIcon = "🟢";
-    batLabel = `<b>${soc}% (Óptimo)</b>`;
-  }
-
-  // 3. Modo de Operación
-  let modeDesc = "";
-  if (vac === 0) {
-    modeDesc = `🔋 <b>Respaldo UPS Activo (Suministrando desde Batería)</b>`;
-  } else {
-    modeDesc = `⚡ <b>Red Comercial Activa (Bypass / Cargando Batería)</b>`;
-  }
-
-  const timeStr = new Date().toLocaleTimeString("es-ES", {
+  const timeStr = new Date().toLocaleTimeString("es-VE", {
     timeZone: "America/Caracas",
     hour: "2-digit",
     minute: "2-digit",
-    second: "2-digit"
+    hour12: true
   });
 
+  if (isOffline) {
+    return (
+      `⚠️ <b>INVERSOR SIN SEÑAL</b> · Offline\n` +
+      `📡 Sin enlace con Growatt · 🕒 ${timeStr}\n\n` +
+      `<blockquote><b>Planta:</b> ${plantName}\n` +
+      `<b>Red AC:</b> Sin telemetría en vivo\n` +
+      `<b>Batería / Solar:</b> Sin telemetría en vivo</blockquote>\n` +
+      `<i>Reintento automático activo · ${model}</i>`
+    );
+  }
+
+  const vacNum = data?.vac !== null && data?.vac !== undefined ? Number(data.vac) : 230;
+  const vac = vacNum.toFixed(1).replace(/\.0$/, "");
+  const fac = data?.fac !== null && data?.fac !== undefined ? Number(data.fac).toFixed(1) : "60.0";
+  const soc = data?.batterySOC !== null && data?.batterySOC !== undefined ? Math.round(data.batterySOC) : 100;
+  const vbat = data?.batteryVoltage !== null && data?.batteryVoltage !== undefined ? Number(data.batteryVoltage).toFixed(1) : "54.3";
+  const load = data?.houseLoad !== null && data?.houseLoad !== undefined ? Math.round(data.houseLoad) : 800;
+  const temp = data?.temperature !== null && data?.temperature !== undefined ? Number(data.temperature).toFixed(1) : "34.7";
+  const vpvNum = data?.vpv !== null && data?.vpv !== undefined ? Number(data.vpv) : (data?.string1?.vpv ? Number(data.string1.vpv) : 0);
+  const ppvNum = data?.ppv !== null && data?.ppv !== undefined ? Math.round(Number(data.ppv)) : 0;
+  const eTotal = data?.eTotal !== null && data?.eTotal !== undefined ? Number(data.eTotal).toFixed(1) : "103.4";
+
+  const solarShort = ppvNum >= 1000
+    ? `☀️ ${(ppvNum / 1000).toFixed(2)} kW`
+    : (ppvNum > 0 ? `☀️ ${ppvNum} W` : (vpvNum > 0 ? `☀️ ${vpvNum.toFixed(1)} V` : "☀️ 0 W"));
+
+  let header = `🟢 <b>SISTEMA NORMAL</b> · ${vac} V`;
+  let gridLabel = `${vac} V · ${fac} Hz (Estable)`;
+  let modeDesc = (ppvNum > 0 || vpvNum > 0) ? "Red + Solar (Bypass)" : "Red Comercial (Bypass)";
+
+  if (vacNum === 0) {
+    header = `🔴 <b>CORTE DE LUZ</b> · 0 V`;
+    gridLabel = "Sin suministro (0 V)";
+    modeDesc = (ppvNum > 0 || vpvNum > 0) ? "Respaldo Batería + Solar" : "Respaldo UPS (Batería)";
+  } else if (vacNum < 195) {
+    header = `⚠️ <b>BAJO VOLTAJE</b> · ${vac} V`;
+    gridLabel = `${vac} V · ${fac} Hz (Bajo)`;
+  } else if (vacNum > 250) {
+    header = `🔴 <b>SOBREVOLTAJE</b> · ${vac} V`;
+    gridLabel = `${vac} V · ${fac} Hz (Alto)`;
+  }
+
+  let batTag = "Óptimo";
+  if (soc <= 30) batTag = "Crítico";
+  else if (soc <= 60) batTag = "Bajo";
+
+  const pvLine = vpvNum > 0
+    ? `${ppvNum} W · ${vpvNum.toFixed(1)} V (Total ${eTotal} kWh)`
+    : `${ppvNum} W (Total ${eTotal} kWh)`;
+
   return (
-    `⚡ <b>ESTADO GENERAL DEL SISTEMA</b>\n` +
-    `━━━━━━━━━━━━━━━━━━\n` +
-    `🏠 <b>Planta:</b> ${plantName}\n` +
-    `📡 <b>Conexión Inversor:</b> 🟢 <b>En Línea (Online)</b>\n` +
-    `📟 <b>Dispositivo:</b> ${model} (<code>${sn}</code>)\n` +
-    `━━━━━━━━━━━━━━━━━━\n` +
-    `🔌 <b>Red Comercial (AC):</b>\n` +
-    `   └ ${gridStatus}\n\n` +
-    `${batIcon} <b>Porcentaje de Batería:</b> ${batLabel}\n` +
-    `⚡ <b>Voltaje de Batería:</b> <code>${vbat} V</code>\n` +
-    `🏠 <b>Consumo Actual Casa:</b> <code>${load} W</code>\n` +
-    `🌡️ <b>Temperatura Inversor:</b> <code>${temp} °C</code>\n` +
-    `🔄 <b>Modo de Operación:</b>\n` +
-    `   └ ${modeDesc}\n` +
-    `━━━━━━━━━━━━━━━━━━\n` +
-    `🕒 <i>Lectura: ${timeStr} (Hora Vzla)</i>`
+    `${header}\n` +
+    `🔋 ${soc}% (${vbat} V) · ${solarShort} · 🏠 ${load} W\n\n` +
+    `<blockquote><b>Red AC:</b> ${gridLabel}\n` +
+    `<b>Paneles PV:</b> ${pvLine}\n` +
+    `<b>Batería:</b> ${soc}% · ${vbat} V (${batTag})\n` +
+    `<b>Consumo:</b> ${load} W · 🌡️ ${temp} °C\n` +
+    `<b>Modo:</b> ${modeDesc}</blockquote>\n` +
+    `<i>${plantName} · ${model} (${sn}) · ${timeStr}</i>`
   );
 }
 
@@ -501,16 +504,13 @@ export async function POST(request) {
       // 3. Process commands and messages
       if (text.startsWith("/start") || (isNewSubscriber && !text.startsWith("/estado") && !text.startsWith("/status"))) {
         const welcomeText =
-          `🔌 <b>¡Monitoreo Growatt Activado!</b>\n` +
-          `━━━━━━━━━━━━━━━━━━\n` +
-          `Hola <b>${escapeHtml(userName)}</b>, has quedado <b>suscrito automáticamente</b> al sistema de notificaciones de la residencia de <b>Nelson Márquez</b>.\n\n` +
-          `Recibirás alertas en tiempo real sobre:\n` +
-          `• 🚨 <b>Cortes de luz</b> (Falla de Red Eléctrica AC)\n` +
-          `• ✅ <b>Restablecimiento de energía</b> y duración del corte\n` +
-          `• 🔋 <b>Nivel de baterías</b> (Advertencia de Batería Baja y Crítica)\n` +
-          `• ⚠️ <b>Sobrevoltaje o anomalías</b> del inversor\n` +
-          `━━━━━━━━━━━━━━━━━━\n` +
-          `💡 <i>Puedes escribir <b>/estado</b> en cualquier momento para consultar el voltaje, la red y la batería en vivo.</i>`;
+          `🟢 <b>MONITOREO ACTIVADO</b> · Growatt\n` +
+          `Hola <b>${escapeHtml(userName)}</b> · Alertas en tiempo real listas\n\n` +
+          `<blockquote><b>Recibirás avisos de:</b>\n` +
+          `🔴 Cortes y restablecimiento de red AC\n` +
+          `🔋 Batería baja, crítica y recuperada\n` +
+          `☀️ Estado solar y anomalías de voltaje</blockquote>\n` +
+          `<i>Escribe <b>/estado</b> para ver la lectura en vivo.</i>`;
 
         await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
           method: "POST",
@@ -541,7 +541,11 @@ export async function POST(request) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             chat_id: chatId,
-            text: `ℹ️ <b>Ayuda - Monitoreo Growatt</b>\n\nEste bot envía alertas automáticas cuando ocurren eventos en el sistema eléctrico del inversor Growatt.\n\n<b>Comandos disponibles:</b>\n• /estado - Ver voltaje de red AC, conexión inversor, % y voltaje de batería en vivo\n• /start - Iniciar o verificar suscripción\n• /ayuda - Mostrar este mensaje de ayuda`,
+            text: `ℹ️ <b>AYUDA</b> · Monitoreo Growatt\n` +
+                  `Comandos disponibles del inversor\n\n` +
+                  `<blockquote>• <b>/estado</b> — Red AC, paneles solares y batería en vivo\n` +
+                  `• <b>/start</b> — Verificar suscripción de alertas\n` +
+                  `• <b>/ayuda</b> — Mostrar este menú</blockquote>`,
             parse_mode: "HTML"
           })
         });

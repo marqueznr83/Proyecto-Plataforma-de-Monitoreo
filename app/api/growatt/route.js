@@ -261,69 +261,95 @@ async function handleBackendNotifications(data, options = {}) {
   const newNotifiedIds = [...notifiedAlerts];
   let hasChanges = false;
 
-  const plantName = escapeHtml(data.plantName || "Planta Nelson Márquez");
-  const batterySOC = data.batterySOC !== null && data.batterySOC !== undefined ? data.batterySOC : 50;
-  const batteryVoltage = data.batteryVoltage !== null && data.batteryVoltage !== undefined ? data.batteryVoltage : 48.0;
-  const houseLoadWatts = data.houseLoad !== undefined && data.houseLoad !== null ? Math.round(data.houseLoad) : 800;
-  const vac = data.vac !== undefined && data.vac !== null ? data.vac : 230;
+  const plantName = escapeHtml(data.plantName || "Casa Nelson Márquez");
+  const batterySOC = data.batterySOC !== null && data.batterySOC !== undefined ? Math.round(Number(data.batterySOC)) : 50;
+  const batteryVoltage = data.batteryVoltage !== null && data.batteryVoltage !== undefined ? Number(data.batteryVoltage).toFixed(1) : "48.0";
+  const houseLoadWatts = data.houseLoad !== undefined && data.houseLoad !== null ? Math.round(Number(data.houseLoad)) : 800;
+  const vac = data.vac !== undefined && data.vac !== null ? Number(data.vac).toFixed(1).replace(/\.0$/, "") : "230";
+  const fac = data.fac !== undefined && data.fac !== null ? Number(data.fac).toFixed(1) : "60.0";
+  const ppv = data.ppv !== undefined && data.ppv !== null ? Math.round(Number(data.ppv)) : 0;
+  const vpv = data.vpv !== undefined && data.vpv !== null ? Number(data.vpv) : 0;
+  const solarShort = ppv >= 1000
+    ? `☀️ ${(ppv / 1000).toFixed(2)} kW`
+    : (ppv > 0 ? `☀️ ${ppv} W` : (vpv > 0 ? `☀️ ${vpv.toFixed(1)} V` : "☀️ 0 W"));
+  const solarDetail = vpv > 0
+    ? `${ppv} W · ${vpv.toFixed(1)} V`
+    : `${ppv} W`;
+  const nowTimeStr = new Date().toLocaleTimeString("es-VE", {
+    timeZone: "America/Caracas",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true
+  });
 
-  // 1. Notify NEW alarms
+  // 1. Notify NEW alarms (Compact 2-line header for rear/lock screen + sleek card)
   for (const alert of currentAlerts) {
     // Ignore internal tracking and warning events from triggering unwanted alerts
     if (alert.id === "api_connection_warning" || alert.id === "bat_not_optimal") continue;
 
     if (!notifiedAlerts.includes(alert.id)) {
       let text = "";
-      
+      const alertTime = alert.timestamp
+        ? new Date(alert.timestamp).toLocaleTimeString("es-VE", {
+            timeZone: "America/Caracas",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true
+          })
+        : nowTimeStr;
+
       if (alert.id === "wifi_offline") {
-        const timeStr = alert.timestamp ? new Date(alert.timestamp).toLocaleTimeString("es-ES", { timeZone: "America/Caracas" }) : new Date().toLocaleTimeString("es-ES", { timeZone: "America/Caracas" });
-        text = `⚠️ <b>MÓDULO WI-FI FUERA DE LÍNEA – ${plantName}</b>\n` +
-               `━━━━━━━━━━━━━━━━━━\n` +
-               `<blockquote><b>Detalle:</b> Se ha perdido la conexión con los servidores de Growatt.\n` +
-               `<b>Hora:</b> ${timeStr}</blockquote>\n` +
-               `━━━━━━━━━━━━━━━━━━\n` +
-               `El monitoreo en vivo está pausado hasta restablecer la señal.`;
+        text =
+          `⚠️ <b>INVERSOR SIN SEÑAL</b> · Offline\n` +
+          `📡 Sin enlace con Growatt · 🕒 ${alertTime}\n\n` +
+          `<blockquote><b>Planta:</b> ${plantName}\n` +
+          `<b>Estado:</b> Monitoreo pausado hasta reconexión.</blockquote>`;
       } else if (alert.id === "ac_outage") {
         if (!outageStartTime) {
           outageStartTime = Date.now();
           hasChanges = true;
         }
-        const solarMsg = (data.vpv || data.ppv) ? `• Paneles Solares: ${data.ppv ? data.ppv + " W • " : ""}${data.vpv || 88.9} V\n` : "";
-        text = `🚨 <b>CORTE DE LUZ – ${plantName}</b>\n` +
-               `━━━━━━━━━━━━━━━━━━\n` +
-               `• Red Comercial: Sin suministro (0 V)\n` +
-               `• Batería: ${batterySOC}% (${batteryVoltage} V)\n` +
-               solarMsg +
-               `• Consumo Casa: ${houseLoadWatts} W\n` +
-               `━━━━━━━━━━━━━━━━━━\n` +
-               (solarMsg ? `Respaldo por batería y energía solar activo.` : `Respaldo por batería activo.`);
+        const backupLabel = (ppv > 0 || vpv > 0) ? "Batería + Solar activo" : "Respaldo por batería activo";
+        text =
+          `🔴 <b>CORTE DE LUZ</b> · 0 V\n` +
+          `🔋 ${batterySOC}% (${batteryVoltage} V) · ${solarShort} · 🏠 ${houseLoadWatts} W\n\n` +
+          `<blockquote><b>Respaldo:</b> ${backupLabel}\n` +
+          `<b>Paneles PV:</b> ${solarDetail}\n` +
+          `<b>Planta:</b> ${plantName} · ${alertTime}</blockquote>`;
       } else if (alert.id === "bat_low") {
-        text = `🟠 <b>BATERÍA BAJA (${batterySOC}%) – ${plantName}</b>\n` +
-               `━━━━━━━━━━━━━━━━━━\n` +
-               `• Voltaje: ${batteryVoltage} V\n` +
-               `• Consumo: ${houseLoadWatts} W\n` +
-               `━━━━━━━━━━━━━━━━━━\n` +
-               `Se sugiere moderar el consumo.`;
+        text =
+          `🟠 <b>BATERÍA BAJA</b> · ${batterySOC}% (${batteryVoltage} V)\n` +
+          `⚡ Red: ${vac} V · ${solarShort} · 🏠 ${houseLoadWatts} W\n\n` +
+          `<blockquote><b>Aviso:</b> Se sugiere moderar el consumo.\n` +
+          `<b>Planta:</b> ${plantName} · ${alertTime}</blockquote>`;
       } else if (alert.id === "bat_critical") {
-        text = `🔴 <b>BATERÍA CRÍTICA (${batterySOC}%) – ${plantName}</b>\n` +
-               `━━━━━━━━━━━━━━━━━━\n` +
-               `• Voltaje: ${batteryVoltage} V\n` +
-               `• Consumo: ${houseLoadWatts} W\n` +
-               `━━━━━━━━━━━━━━━━━━\n` +
-               `¡Alerta! Nivel de batería críticamente bajo.`;
+        text =
+          `🔴 <b>BATERÍA CRÍTICA</b> · ${batterySOC}% (${batteryVoltage} V)\n` +
+          `⚡ Red: ${vac} V · ${solarShort} · 🏠 ${houseLoadWatts} W\n\n` +
+          `<blockquote><b>Urgente:</b> Nivel de carga críticamente bajo.\n` +
+          `<b>Planta:</b> ${plantName} · ${alertTime}</blockquote>`;
+      } else if (alert.id === "ac_low_vac") {
+        text =
+          `⚠️ <b>BAJO VOLTAJE AC</b> · ${vac} V\n` +
+          `🔋 ${batterySOC}% (${batteryVoltage} V) · ${solarShort}\n\n` +
+          `<blockquote><b>Detalle:</b> Tensión por debajo del umbral permitido.\n` +
+          `<b>Planta:</b> ${plantName} · ${alertTime}</blockquote>`;
+      } else if (alert.id === "ac_high_vac") {
+        text =
+          `🔴 <b>SOBREVOLTAJE AC</b> · ${vac} V\n` +
+          `🔋 ${batterySOC}% (${batteryVoltage} V) · ${solarShort}\n\n` +
+          `<blockquote><b>Detalle:</b> Tensión peligrosa en red eléctrica.\n` +
+          `<b>Planta:</b> ${plantName} · ${alertTime}</blockquote>`;
       } else {
-        const severityTitle = alert.severity === "critical" ? "🔴 <b>ALERTA CRÍTICA DE INVERSOR</b>" : "⚠️ <b>ADVERTENCIA DE SISTEMA</b>";
-        const localTimeStr = alert.timestamp ? new Date(alert.timestamp).toLocaleTimeString("es-ES", { timeZone: "America/Caracas" }) : new Date().toLocaleTimeString("es-ES", { timeZone: "America/Caracas" });
-        text = `${severityTitle}\n` +
-               `━━━━━━━━━━━━━━━━━━\n` +
-               `<blockquote><b>Evento:</b> ${escapeHtml(alert.title)}\n` +
-               `<b>Detalle:</b> ${escapeHtml(alert.message)}\n` +
-               `<b>Código:</b> <code>${escapeHtml(alert.code)}</code>\n` +
-               `<b>Hora:</b> ${localTimeStr}</blockquote>\n` +
-               `━━━━━━━━━━━━━━━━━━\n` +
-               `🔌 <i>Monitoreo ${plantName}</i>`;
+        const badge = alert.severity === "critical" ? "🔴 <b>ALERTA INVERSOR</b>" : "⚠️ <b>AVISO SISTEMA</b>";
+        text =
+          `${badge} · <code>${escapeHtml(alert.code || "SYS")}</code>\n` +
+          `🔋 ${batterySOC}% · ⚡ ${vac} V · ${solarShort}\n\n` +
+          `<blockquote><b>Evento:</b> ${escapeHtml(alert.title)}\n` +
+          `<b>Detalle:</b> ${escapeHtml(alert.message)}\n` +
+          `<b>Planta:</b> ${plantName} · ${alertTime}</blockquote>`;
       }
-      
+
       const sendResult = await sendTelegramMessage(text, options);
       // Only mark as notified if the message was successfully dispatched or if no recipients were registered
       if (sendResult.success || sendResult.totalRecipients === 0) {
@@ -341,13 +367,11 @@ async function handleBackendNotifications(data, options = {}) {
       if (alertId === "wifi_offline") {
         const isStillActive = currentAlerts.some((a) => a.id === alertId);
         if (!isStillActive) {
-          const localTimeStr = new Date().toLocaleTimeString("es-ES", { timeZone: "America/Caracas" });
-          const text = `🟢 <b>MÓDULO RECONECTADO – ${plantName}</b>\n` +
-                       `━━━━━━━━━━━━━━━━━━\n` +
-                       `<blockquote><b>Estado:</b> Conexión restablecida con el inversor.\n` +
-                       `<b>Hora:</b> ${localTimeStr}</blockquote>\n` +
-                       `━━━━━━━━━━━━━━━━━━\n` +
-                       `🔌 <i>Monitoreo ${plantName}</i>`;
+          const text =
+            `🟢 <b>INVERSOR EN LÍNEA</b> · Reconectado\n` +
+            `⚡ ${vac} V · 🔋 ${batterySOC}% · ${solarShort}\n\n` +
+            `<blockquote><b>Estado:</b> Señal restablecida con Growatt.\n` +
+            `<b>Planta:</b> ${plantName} · ${nowTimeStr}</blockquote>`;
           await sendTelegramMessage(text, options);
           const index = newNotifiedIds.indexOf(alertId);
           if (index > -1) {
@@ -361,9 +385,9 @@ async function handleBackendNotifications(data, options = {}) {
       const isStillActive = currentAlerts.some((a) => a.id === alertId);
       if (!isStillActive) {
         let text = "";
-        
+
         if (alertId === "ac_outage") {
-          let durationStr = "Desconocida";
+          let durationStr = "menos de 1 min";
           if (outageStartTime) {
             const diffMs = Date.now() - outageStartTime;
             const diffMin = Math.round(diffMs / 60000);
@@ -377,12 +401,12 @@ async function handleBackendNotifications(data, options = {}) {
             outageStartTime = null;
             hasChanges = true;
           }
-          text = `✅ <b>LUZ RESTABLECIDA – ${plantName}</b>\n` +
-                 `━━━━━━━━━━━━━━━━━━\n` +
-                 `• Red Comercial: ${vac} V\n` +
-                 `• Duración del Corte: ${durationStr}\n` +
-                 `• Batería: ${batterySOC}% (${batteryVoltage} V)\n` +
-                 `━━━━━━━━━━━━━━━━━━`;
+          text =
+            `🟢 <b>LUZ RESTABLECIDA</b> · ${vac} V\n` +
+            `⏱️ Corte: ${durationStr} · 🔋 ${batterySOC}% · ${solarShort}\n\n` +
+            `<blockquote><b>Red AC:</b> ${vac} V · ${fac} Hz\n` +
+            `<b>Batería:</b> ${batterySOC}% (${batteryVoltage} V)\n` +
+            `<b>Planta:</b> ${plantName} · ${nowTimeStr}</blockquote>`;
         } else if (alertId === "bat_low") {
           // Resolve silently (no Telegram alert sent) - we only notify at 80%
           const index = newNotifiedIds.indexOf(alertId);
@@ -392,31 +416,26 @@ async function handleBackendNotifications(data, options = {}) {
           hasChanges = true;
           continue;
         } else if (alertId === "bat_not_optimal") {
-          text = `🟢 <b>BATERÍA EN NIVEL ÓPTIMO (${batterySOC}%) – ${plantName}</b>\n` +
-                 `━━━━━━━━━━━━━━━━━━\n` +
-                 `• Voltaje: ${batteryVoltage} V\n` +
-                 `• Consumo: ${houseLoadWatts} W\n` +
-                 `━━━━━━━━━━━━━━━━━━\n` +
-                 `La batería ha cargado por encima del nivel óptimo del 80%.`;
+          text =
+            `🟢 <b>BATERÍA ÓPTIMA</b> · ${batterySOC}% (${batteryVoltage} V)\n` +
+            `⚡ Red: ${vac} V · ${solarShort} · 🏠 ${houseLoadWatts} W\n\n` +
+            `<blockquote><b>Estado:</b> Carga superior al nivel óptimo (80%).\n` +
+            `<b>Planta:</b> ${plantName} · ${nowTimeStr}</blockquote>`;
         } else if (alertId === "bat_critical") {
-          text = `🔋 <b>BATERÍA SUPERÓ EL LÍMITE CRÍTICO (${batterySOC}%) – ${plantName}</b>\n` +
-                 `━━━━━━━━━━━━━━━━━━\n` +
-                 `• Voltaje: ${batteryVoltage} V\n` +
-                 `• Consumo: ${houseLoadWatts} W\n` +
-                 `━━━━━━━━━━━━━━━━━━\n` +
-                 `La batería ha subido por encima del umbral crítico del 30%.`;
+          text =
+            `🟢 <b>BATERÍA RECUPERADA</b> · ${batterySOC}% (${batteryVoltage} V)\n` +
+            `⚡ Red: ${vac} V · ${solarShort} · 🏠 ${houseLoadWatts} W\n\n` +
+            `<blockquote><b>Estado:</b> Superó el límite crítico (30%).\n` +
+            `<b>Planta:</b> ${plantName} · ${nowTimeStr}</blockquote>`;
         } else {
           const title = escapeHtml(getAlertTitleById(alertId));
-          const localTimeStr = new Date().toLocaleTimeString("es-ES", { timeZone: "America/Caracas" });
-          text = `🟢 <b>SISTEMA RESTABLECIDO</b>\n` +
-                 `━━━━━━━━━━━━━━━━━━\n` +
-                 `<blockquote><b>Solucionado:</b> ${title}\n` +
-                 `<b>Estado:</b> Operación normal y segura.\n` +
-                 `<b>Hora:</b> ${localTimeStr}</blockquote>\n` +
-                 `━━━━━━━━━━━━━━━━━━\n` +
-                 `🔌 <i>Monitoreo ${plantName}</i>`;
+          text =
+            `🟢 <b>SISTEMA NORMAL</b> · Restablecido\n` +
+            `⚡ ${vac} V · 🔋 ${batterySOC}% · ${solarShort}\n\n` +
+            `<blockquote><b>Solucionado:</b> ${title}\n` +
+            `<b>Planta:</b> ${plantName} · ${nowTimeStr}</blockquote>`;
         }
-        
+
         await sendTelegramMessage(text, options);
         const index = newNotifiedIds.indexOf(alertId);
         if (index > -1) {
