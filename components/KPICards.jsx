@@ -1,166 +1,409 @@
 "use client";
 
-import { Sun, Calendar, TrendingUp, Leaf, Zap, Battery, Home, Cpu, Activity, AlertTriangle, ShieldCheck } from "lucide-react";
+import {
+  SolarPanelIcon,
+  LightningIcon,
+  BatteryFullIcon,
+  BatteryHighIcon,
+  BatteryMediumIcon,
+  BatteryLowIcon,
+  BatteryWarningIcon,
+  HouseIcon,
+  WaveSineIcon,
+  ThermometerIcon,
+} from "@/components/PhosphorIcons";
 
-export default function KPICards({ data, hasSolar = true }) {
-  const isOffline = data?.isOffline || false;
-  const isNoAC = !isOffline && (data?.vac === 0 || data?.gridAC?.vac === 0);
-  const batSOC = data?.batterySOC !== null && data?.batterySOC !== undefined 
-    ? data.batterySOC 
-    : (data?.battery?.soc !== null && data?.battery?.soc !== undefined ? data.battery.soc : 100);
-  
-  const batVolts = data?.batteryVoltage !== null && data?.batteryVoltage !== undefined 
-    ? Number(data.batteryVoltage).toFixed(1) 
-    : (data?.battery?.voltage !== null && data?.battery?.voltage !== undefined ? Number(data.battery.voltage).toFixed(1) : "54.3");
+function MiniSparkline({ values = [], color = "#38bdf8", id = "spark" }) {
+  const clean = values.filter((v) => typeof v === "number" && !Number.isNaN(v));
+  const series = clean.length >= 2 ? clean.slice(-18) : [50, 52, 51, 53, 52, 54];
+  const min = Math.min(...series);
+  const max = Math.max(...series);
+  const span = max - min || 1;
+  const w = 88;
+  const h = 34;
+  const padY = 4;
 
-  const vpv = data?.vpv !== undefined && data?.vpv !== null 
-    ? Number(data.vpv).toFixed(1) 
-    : (data?.string1?.vpv !== undefined ? Number(data.string1.vpv).toFixed(1) : "85.5");
+  const points = series.map((val, idx) => {
+    const x = (idx / Math.max(1, series.length - 1)) * w;
+    const y = h - padY - ((val - min) / span) * (h - padY * 2);
+    return [Number(x.toFixed(1)), Number(y.toFixed(1))];
+  });
 
-  const ppv = data?.ppv !== undefined && data?.ppv !== null ? data.ppv : 0;
-  const ppvKW = data?.ppvKW !== undefined && data?.ppvKW !== null ? data.ppvKW : Number((ppv / 1000).toFixed(2));
-  const eToday = data?.eToday !== undefined && data?.eToday !== null ? data.eToday : 0;
-  const eTotal = data?.eTotal !== undefined && data?.eTotal !== null ? data.eTotal : 103.4;
-
-  const houseKW = data?.houseKW !== undefined ? data.houseKW : 0.85;
-  const houseWatts = Math.round(houseKW * 1000);
-
-  // 4 Main KPI Cards combining Solar, AC Grid, Battery and House Load
-  const cards = [
-    {
-      title: "Generación Solar (PV)",
-      value: isOffline ? "N/D" : (ppvKW > 0 ? `${ppvKW}` : `${ppv}`),
-      unit: isOffline ? "" : (ppvKW > 0 ? "kW" : "W"),
-      subtitle: isOffline 
-        ? "Sin telemetría solar" 
-        : `Tensión: ${vpv} V • Total: ${eTotal} kWh`,
-      icon: Sun,
-      badgeColor: isOffline
-        ? "bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-400 font-bold"
-        : "bg-amber-500/20 border-amber-500/50 text-amber-500 font-bold shadow-sm",
-      textColor: isOffline ? "text-amber-500" : "text-amber-500",
-    },
-    {
-      title: "Estado Red Eléctrica (AC IN)",
-      value: isOffline ? "N/D" : isNoAC ? "CORTE AC" : `${data?.vac || 230}`,
-      unit: isOffline ? "" : isNoAC ? "" : "V",
-      subtitle: isOffline ? "Módulo fuera de línea" : isNoAC ? "⚠️ Corte de luz activo" : `Frecuencia normal: ${data?.fac || 60} Hz`,
-      icon: Zap,
-      badgeColor: isOffline
-        ? "bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-400 font-bold"
-        : isNoAC 
-        ? "bg-red-500/15 border-red-500/50 text-red-600 dark:text-red-400 font-extrabold animate-pulse" 
-        : "bg-blue-500/15 border-blue-500/40 text-blue-600 dark:text-blue-400 font-bold",
-      textColor: isOffline ? "text-amber-500" : isNoAC ? "text-red-600 dark:text-red-400" : "text-blue-600 dark:text-blue-400",
-    },
-    {
-      title: "Nivel de Batería (SOC)",
-      value: isOffline ? "N/D" : `${batSOC}`,
-      unit: isOffline ? "" : "%",
-      subtitle: isOffline ? "Sin telemetría en vivo" : `Voltaje BMS: ${batVolts}V (${batSOC < 20 ? "⚠️ Crítico" : "Óptimo"})`,
-      icon: Battery,
-      badgeColor: isOffline
-        ? "bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-400 font-bold"
-        : batSOC <= 20 
-        ? "bg-red-500/15 border-red-500/50 text-red-600 dark:text-red-400 font-extrabold animate-pulse"
-        : batSOC <= 30
-        ? "bg-amber-500/15 border-amber-500/50 text-amber-600 dark:text-amber-400 font-bold"
-        : "bg-emerald-500/15 border-emerald-500/40 text-emerald-600 dark:text-emerald-400 font-bold",
-      textColor: isOffline
-        ? "text-amber-500"
-        : batSOC <= 20 
-        ? "text-red-600 dark:text-red-400" 
-        : batSOC <= 30 
-        ? "text-amber-600 dark:text-amber-400" 
-        : "text-emerald-600 dark:text-emerald-400",
-    },
-    {
-      title: "Consumo del Hogar en Vivo",
-      value: isOffline ? "N/D" : `${houseKW}`,
-      unit: isOffline ? "" : "kW",
-      subtitle: isOffline ? "Sin datos de potencia" : `Potencia demandada (${houseWatts} W)`,
-      icon: Home,
-      badgeColor: isOffline
-        ? "bg-purple-500/15 border-purple-500/40 text-purple-600 dark:text-purple-400 font-bold"
-        : "bg-purple-500/15 border-purple-500/40 text-purple-600 dark:text-purple-400 font-bold",
-      textColor: isOffline ? "text-amber-500" : "text-purple-600 dark:text-purple-400",
-    }
-  ];
+  const lineD = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p[0]} ${p[1]}`).join(" ");
+  const areaD = `${lineD} L ${w} ${h} L 0 ${h} Z`;
 
   return (
-    <div className="space-y-3">
-      {/* 4 Main KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {cards.map((card, index) => {
-          const Icon = card.icon;
-          return (
-            <div
-              key={index}
-              className="theme-card theme-card-hover p-5 relative group overflow-hidden"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="text-xs font-bold text-subtle uppercase tracking-wider block mb-1">
-                    {card.title}
-                  </span>
-                  <div className="flex items-baseline gap-1.5 my-1.5">
-                    <span className={`${card.textColor} text-2xl lg:text-3xl font-black font-mono tracking-tight`}>
-                      {card.value}
-                    </span>
-                    <span className="text-xs font-extrabold text-subtle">
-                      {card.unit}
-                    </span>
-                  </div>
-                  <p className="text-xs font-semibold text-subtle mt-1 flex items-center gap-1">
-                    {card.subtitle}
-                  </p>
-                </div>
-                
-                <div className={`${card.badgeColor} p-3 rounded-xl border shadow-sm shrink-0 transition-transform group-hover:scale-110`}>
-                  <Icon className="w-5 h-5" />
-                </div>
-              </div>
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      className="w-[82px] h-[34px] shrink-0 overflow-visible"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={`grad-${id}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.32" />
+          <stop offset="100%" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={areaD} fill={`url(#grad-${id})`} />
+      <path
+        d={lineD}
+        fill="none"
+        stroke={color}
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export default function KPICards({ data }) {
+  const isOffline = data?.isOffline || false;
+  const isNoAC = !isOffline && (data?.vac === 0 || data?.gridAC?.vac === 0);
+
+  const vacNum = data?.vac !== undefined && data?.vac !== null ? Number(data.vac) : 230;
+  const facNum = data?.fac !== undefined && data?.fac !== null ? Number(data.fac) : 60.0;
+
+  const batSOC =
+    data?.batterySOC !== null && data?.batterySOC !== undefined
+      ? Math.round(Number(data.batterySOC))
+      : data?.battery?.soc !== null && data?.battery?.soc !== undefined
+      ? Math.round(Number(data.battery.soc))
+      : 100;
+
+  const batVolts =
+    data?.batteryVoltage !== null && data?.batteryVoltage !== undefined
+      ? Number(data.batteryVoltage).toFixed(1)
+      : data?.battery?.voltage !== null && data?.battery?.voltage !== undefined
+      ? Number(data.battery.voltage).toFixed(1)
+      : "54.3";
+
+  const vpvNum =
+    data?.vpv !== undefined && data?.vpv !== null
+      ? Number(data.vpv)
+      : data?.string1?.vpv !== undefined
+      ? Number(data.string1.vpv)
+      : 85.5;
+  const vpv = vpvNum.toFixed(1);
+
+  const ppv = data?.ppv !== undefined && data?.ppv !== null ? Math.round(Number(data.ppv)) : 0;
+  const ppvKW =
+    data?.ppvKW !== undefined && data?.ppvKW !== null
+      ? Number(data.ppvKW)
+      : Number((ppv / 1000).toFixed(2));
+  const eToday = data?.eToday !== undefined && data?.eToday !== null ? Number(data.eToday) : 0;
+  const eTotal =
+    data?.eTotal !== undefined && data?.eTotal !== null ? Number(data.eTotal) : 103.4;
+
+  const houseKW =
+    data?.houseKW !== undefined && data?.houseKW !== null ? Number(data.houseKW) : 0.85;
+  const houseWatts = Math.round(houseKW * 1000);
+  const temp =
+    data?.temperature !== undefined && data?.temperature !== null
+      ? Number(data.temperature).toFixed(1)
+      : "34.7";
+
+  const history = Array.isArray(data?.dailyHistory) ? data.dailyHistory : [];
+  const pvSeries = history.map((d) => Number(d.ppv ?? d.vpv ?? 0));
+  const vacSeries = history.map((d) => Number(d.vac ?? 230));
+  const loadSeries = history.map((d) => Number(d.houseKW ?? 0.85));
+
+  // Dynamic Battery Duotone Icon
+  const BatIcon =
+    batSOC <= 20
+      ? BatteryWarningIcon
+      : batSOC <= 40
+      ? BatteryLowIcon
+      : batSOC <= 70
+      ? BatteryMediumIcon
+      : batSOC <= 90
+      ? BatteryHighIcon
+      : BatteryFullIcon;
+
+  // Progress bar percentages
+  const solarBarPct = ppv > 0 ? Math.min(100, Math.max(8, (ppv / 5000) * 100)) : Math.min(100, Math.max(12, (vpvNum / 450) * 100));
+  const acBarPct = isNoAC ? 0 : Math.min(100, Math.max(6, ((vacNum - 170) / 90) * 100));
+  const batBarPct = Math.min(100, Math.max(0, batSOC));
+  const loadBarPct = Math.min(100, Math.max(6, (houseWatts / 5000) * 100));
+
+  const batAccent =
+    batSOC <= 30
+      ? {
+          hairline: "accent-hairline-rose",
+          iconWell: "bg-rose-500/12 border-rose-500/25 text-rose-400",
+          socBox: "bg-rose-500/15 border-rose-500/30 text-rose-500 dark:text-rose-400",
+          bar: "from-rose-500 to-rose-400",
+          label: "Crítico",
+          text: "text-rose-500 dark:text-rose-400",
+        }
+      : batSOC <= 60
+      ? {
+          hairline: "accent-hairline-amber",
+          iconWell: "bg-amber-500/12 border-amber-500/25 text-amber-400",
+          socBox: "bg-amber-500/15 border-amber-500/30 text-amber-600 dark:text-amber-400",
+          bar: "from-amber-500 to-amber-400",
+          label: "Bajo",
+          text: "text-amber-600 dark:text-amber-400",
+        }
+      : {
+          hairline: "accent-hairline-emerald",
+          iconWell: "bg-emerald-500/12 border-emerald-500/25 text-emerald-500 dark:text-emerald-400",
+          socBox: "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400",
+          bar: "from-emerald-500 to-teal-400",
+          label: "Óptimo",
+          text: "text-emerald-600 dark:text-emerald-400",
+        };
+
+  return (
+    <section className="space-y-4">
+      {/* 4 Hero KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        {/* 1. SOLAR PV CARD (Amber) */}
+        <article className="surface-card surface-card-hover rounded-3xl p-5 flex flex-col justify-between gap-4 overflow-hidden">
+          <div className="accent-hairline accent-hairline-amber" />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
+              Paneles Solares · PV
+            </span>
+            <div className="h-9 w-9 rounded-xl bg-amber-500/12 border border-amber-500/25 flex items-center justify-center text-amber-500 dark:text-amber-400 shrink-0">
+              <SolarPanelIcon className="w-[18px] h-[18px]" />
             </div>
-          );
-        })}
-      </div>
+          </div>
 
-      {/* Solar Panel Telemetry Pill Bar (Shows accumulated stats & environmental impact) */}
-      <div className="theme-card px-4 py-2.5 rounded-xl border border-amber-500/25 bg-amber-500/5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm">
-        <div className="flex items-center gap-2">
-          <span className="flex h-2 w-2 rounded-full bg-amber-500 animate-ping" />
-          <span className="font-extrabold text-amber-500 uppercase tracking-wider text-[11px] flex items-center gap-1">
-            <Sun className="w-3.5 h-3.5 text-amber-500 animate-spin-slow" />
-            Paneles Fotovoltaicos Conectados
-          </span>
-          <span className="text-subtle font-bold hidden sm:inline">•</span>
-          <span className="text-subtle font-mono font-bold hidden sm:inline">
-            Tensión Strings: <strong className="text-amber-500 font-extrabold">{vpv} V DC</strong>
-          </span>
-        </div>
+          <div className="flex items-end justify-between gap-2">
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <span className="text-3xl sm:text-[36px] font-bold leading-none tracking-tight font-mono-num text-[var(--text-primary)]">
+                {isOffline ? "N/D" : ppvKW > 0 ? ppvKW.toFixed(2) : ppv}
+              </span>
+              {!isOffline && (
+                <span className="text-sm font-medium text-[var(--text-muted)] font-mono-num">
+                  {ppvKW > 0 ? "kW" : "W"}
+                </span>
+              )}
+            </div>
+            {!isOffline && (
+              <MiniSparkline
+                values={pvSeries.length >= 2 ? pvSeries : [vpvNum - 1, vpvNum, vpvNum + 0.5, vpvNum]}
+                color="#f59e0b"
+                id="pv"
+              />
+            )}
+          </div>
 
-        <div className="flex flex-wrap items-center gap-3 sm:gap-5 font-mono text-[11px]">
-          <div>
-            <span className="text-subtle font-sans font-semibold">Generación Hoy: </span>
-            <strong className="text-emerald-500 font-extrabold">{eToday} kWh</strong>
+          <div className="space-y-2">
+            <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: "var(--track-bg)" }}>
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 transition-all duration-500"
+                style={{ width: `${isOffline ? 0 : solarBarPct}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] font-mono-num text-[var(--text-muted)]">
+              <span>PV {isOffline ? "--" : `${vpv} V`}</span>
+              <span>Hoy {isOffline ? "--" : `${eToday} kWh`}</span>
+            </div>
           </div>
-          <span className="text-slate-600 dark:text-slate-700">|</span>
-          <div>
-            <span className="text-subtle font-sans font-semibold">Total Histórico: </span>
-            <strong className="text-primary font-black">{eTotal} kWh</strong>
+
+          <div className="pt-2.5 border-t border-[var(--border-hairline)] flex items-center justify-between text-[11px] font-mono-num">
+            <span className="text-[var(--text-secondary)]">Acumulado</span>
+            <span className="font-semibold text-amber-600 dark:text-amber-400">
+              {isOffline ? "N/D" : `${eTotal} kWh`}
+            </span>
           </div>
-          <span className="text-slate-600 dark:text-slate-700 hidden md:inline">|</span>
-          <div className="hidden md:block">
-            <span className="text-subtle font-sans font-semibold">CO₂ Ahorrado: </span>
-            <strong className="text-teal-500 font-extrabold">{data?.co2SavedKg || (Number(eTotal * 0.997).toFixed(1))} kg</strong>
+        </article>
+
+        {/* 2. GRID AC INPUT CARD (Sky / Rose on Outage) */}
+        <article
+          className={`surface-card surface-card-hover rounded-3xl p-5 flex flex-col justify-between gap-4 overflow-hidden ${
+            isNoAC ? "border-rose-500/40 alarm-critical-pulse" : ""
+          }`}
+        >
+          <div
+            className={`accent-hairline ${isNoAC ? "accent-hairline-rose" : "accent-hairline-sky"}`}
+          />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
+              Entrada AC · Red
+            </span>
+            <div
+              className={`h-9 w-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                isNoAC
+                  ? "bg-rose-500/15 border-rose-500/30 text-rose-500 dark:text-rose-400"
+                  : "bg-sky-500/12 border-sky-500/25 text-sky-500 dark:text-sky-400"
+              }`}
+            >
+              <LightningIcon className="w-[18px] h-[18px]" />
+            </div>
           </div>
-          <span className="text-slate-600 dark:text-slate-700 hidden lg:inline">|</span>
-          <div className="hidden lg:block">
-            <span className="text-subtle font-sans font-semibold">Temp Inversor: </span>
-            <strong className="text-amber-500 font-extrabold">{Number(data?.temperature || 34.7).toFixed(1)}°C</strong>
+
+          <div className="flex items-end justify-between gap-2">
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <span
+                className={`text-3xl sm:text-[36px] font-bold leading-none tracking-tight font-mono-num ${
+                  isNoAC ? "text-rose-500 dark:text-rose-400" : "text-[var(--text-primary)]"
+                }`}
+              >
+                {isOffline ? "N/D" : isNoAC ? "0.0" : vacNum.toFixed(1)}
+              </span>
+              {!isOffline && (
+                <span className="text-sm font-medium text-[var(--text-muted)] font-mono-num">
+                  V
+                </span>
+              )}
+            </div>
+            {!isOffline && (
+              <MiniSparkline
+                values={vacSeries.length >= 2 ? vacSeries : [vacNum - 0.5, vacNum + 0.3, vacNum]}
+                color={isNoAC ? "#f43f5e" : "#38bdf8"}
+                id="ac"
+              />
+            )}
           </div>
-        </div>
+
+          <div className="space-y-2">
+            <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: "var(--track-bg)" }}>
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  isNoAC
+                    ? "bg-rose-500"
+                    : "bg-gradient-to-r from-sky-500 to-cyan-400"
+                }`}
+                style={{ width: `${isOffline ? 0 : acBarPct}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] font-mono-num text-[var(--text-muted)]">
+              <span>Min 195V</span>
+              <span>Max 250V</span>
+            </div>
+          </div>
+
+          <div className="pt-2.5 border-t border-[var(--border-hairline)] flex items-center justify-between text-[11px] font-mono-num">
+            <span className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+              <WaveSineIcon className="w-3.5 h-3.5 text-sky-400" />
+              <span>{isOffline ? "--" : isNoAC ? "0.0 Hz" : `${facNum.toFixed(2)} Hz`}</span>
+            </span>
+            <span
+              className={`font-semibold ${
+                isNoAC
+                  ? "text-rose-500 dark:text-rose-400"
+                  : "text-sky-600 dark:text-sky-400"
+              }`}
+            >
+              {isOffline ? "Offline" : isNoAC ? "Corte AC" : "Normal"}
+            </span>
+          </div>
+        </article>
+
+        {/* 3. BATTERY BMS CARD (Emerald + Iconic SOC Badge) */}
+        <article className="surface-card surface-card-hover rounded-3xl p-5 flex flex-col justify-between gap-4 overflow-hidden">
+          <div className={`accent-hairline ${batAccent.hairline}`} />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
+              Batería · BMS
+            </span>
+            <div
+              className={`h-9 w-9 rounded-xl border flex items-center justify-center shrink-0 ${batAccent.iconWell}`}
+            >
+              <BatIcon className="w-[18px] h-[18px]" />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <span className="text-3xl sm:text-[36px] font-bold leading-none tracking-tight font-mono-num text-[var(--text-primary)]">
+                {isOffline ? "N/D" : batVolts}
+              </span>
+              {!isOffline && (
+                <span className="text-sm font-medium text-[var(--text-muted)] font-mono-num">
+                  V
+                </span>
+              )}
+            </div>
+            {!isOffline && (
+              <div
+                className={`px-3 py-1.5 rounded-2xl border font-mono-num font-bold text-lg leading-none shrink-0 ${batAccent.socBox}`}
+              >
+                {batSOC}%
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: "var(--track-bg)" }}>
+              <div
+                className={`h-full rounded-full bg-gradient-to-r ${batAccent.bar} transition-all duration-500`}
+                style={{ width: `${isOffline ? 0 : batBarPct}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] font-mono-num text-[var(--text-muted)]">
+              <span>Crítico ≤30%</span>
+              <span>Bajo ≤60%</span>
+            </div>
+          </div>
+
+          <div className="pt-2.5 border-t border-[var(--border-hairline)] flex items-center justify-between text-[11px] font-mono-num">
+            <span className="text-[var(--text-secondary)]">Estado BMS</span>
+            <span className={`font-semibold ${batAccent.text}`}>
+              {isOffline ? "Sin datos" : batAccent.label}
+            </span>
+          </div>
+        </article>
+
+        {/* 4. HOME LOAD CARD (Indigo) */}
+        <article className="surface-card surface-card-hover rounded-3xl p-5 flex flex-col justify-between gap-4 overflow-hidden">
+          <div className="accent-hairline accent-hairline-indigo" />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
+              Consumo · Hogar
+            </span>
+            <div className="h-9 w-9 rounded-xl bg-indigo-500/12 border border-indigo-500/25 flex items-center justify-center text-indigo-500 dark:text-indigo-400 shrink-0">
+              <HouseIcon className="w-[18px] h-[18px]" />
+            </div>
+          </div>
+
+          <div className="flex items-end justify-between gap-2">
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <span className="text-3xl sm:text-[36px] font-bold leading-none tracking-tight font-mono-num text-[var(--text-primary)]">
+                {isOffline ? "N/D" : houseKW.toFixed(2)}
+              </span>
+              {!isOffline && (
+                <span className="text-sm font-medium text-[var(--text-muted)] font-mono-num">
+                  kW
+                </span>
+              )}
+            </div>
+            {!isOffline && (
+              <MiniSparkline
+                values={loadSeries.length >= 2 ? loadSeries : [houseKW - 0.05, houseKW + 0.04, houseKW]}
+                color="#818cf8"
+                id="load"
+              />
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: "var(--track-bg)" }}>
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-400 transition-all duration-500"
+                style={{ width: `${isOffline ? 0 : loadBarPct}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] font-mono-num text-[var(--text-muted)]">
+              <span>{isNoAC ? "Modo UPS" : "Modo ByPass"}</span>
+              <span>Carga {isOffline ? "--" : `${houseWatts} W`}</span>
+            </div>
+          </div>
+
+          <div className="pt-2.5 border-t border-[var(--border-hairline)] flex items-center justify-between text-[11px] font-mono-num">
+            <span className="flex items-center gap-1 text-[var(--text-secondary)]">
+              <ThermometerIcon className="w-3.5 h-3.5 text-amber-400" />
+              <span>Inv {isOffline ? "--" : `${temp}°C`}</span>
+            </span>
+            <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+              {data?.efficiency || 98.2}% Ef.
+            </span>
+          </div>
+        </article>
       </div>
-    </div>
+    </section>
   );
 }

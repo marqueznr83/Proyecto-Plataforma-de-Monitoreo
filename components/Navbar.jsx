@@ -1,8 +1,15 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Sun, RefreshCw, Zap, Bell, AlertTriangle, ShieldAlert, CheckCircle2, Trash2, Send } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import {
+  LightningIcon,
+  BellIcon,
+  RefreshIcon,
+  TelegramIcon,
+  CheckCircleIcon,
+  TrashIcon,
+} from "@/components/PhosphorIcons";
 
 export default function Navbar({ data, onRefresh, isRefreshing }) {
   const [countdown, setCountdown] = useState(300);
@@ -23,7 +30,6 @@ export default function Navbar({ data, onRefresh, isRefreshing }) {
     return () => clearInterval(timer);
   }, [onRefresh]);
 
-  // Close dropdown on click outside
   useEffect(() => {
     function handleClickOutside(event) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
@@ -34,7 +40,6 @@ export default function Navbar({ data, onRefresh, isRefreshing }) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Reset dismissed alert list if the backend reports no alerts (so future alarms of the same type can trigger again)
   const alerts = data?.alerts || [];
   useEffect(() => {
     if (alerts.length === 0 && dismissedAlerts.length > 0) {
@@ -50,182 +55,210 @@ export default function Navbar({ data, onRefresh, isRefreshing }) {
     setDismissedAlerts(alerts.map((a) => a.id));
   };
 
-  // Filter visible alerts (excluding those manually dismissed by user and internal optimal battery tracker)
-  const visibleAlerts = alerts.filter((a) => !dismissedAlerts.includes(a.id) && a.id !== "bat_not_optimal");
+  const visibleAlerts = alerts.filter(
+    (a) => !dismissedAlerts.includes(a.id) && a.id !== "bat_not_optimal"
+  );
 
   const isOffline = data?.isOffline || false;
   const isNoAC = !isOffline && (data?.vac === 0 || data?.gridAC?.vac === 0);
-  
-
-
   const hasCritical = visibleAlerts.some((a) => a.severity === "critical");
   const hasWarning = visibleAlerts.some((a) => a.severity === "warning");
 
-  // Status Colors (Green = Online, Red = Critical Alarm, Yellow = Warning)
-  let badgeStyle = "bg-emerald-500/15 border-emerald-500/40 text-emerald-600 dark:text-emerald-400";
-  if (isNoAC) {
-    badgeStyle = "bg-red-500/20 border-red-500/60 text-red-600 dark:text-red-400 font-extrabold animate-pulse";
-  }
-  let pulseDot = isNoAC ? "bg-red-500" : "bg-emerald-500";
-  if (hasCritical) {
-    badgeStyle = "bg-red-500/20 border-red-500/60 text-red-600 dark:text-red-300 font-bold animate-pulse";
-    pulseDot = "bg-red-500";
-  } else if (hasWarning) {
-    badgeStyle = "bg-amber-500/20 border-amber-500/60 text-amber-700 dark:text-amber-300 font-bold";
-    pulseDot = "bg-amber-500";
-  }
+  // Status pill styling matching Must-Monitoreo calm telemetry aesthetic
+  let statusPillClass =
+    "bg-emerald-500/10 border-emerald-500/25 text-emerald-500 dark:text-emerald-400";
+  let statusDotClass = "bg-emerald-500";
+  let statusLabel = "En línea · Solar";
 
-  const hasSolar = data?.hasSolar ?? false;
+  if (isOffline) {
+    statusPillClass =
+      "bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400";
+    statusDotClass = "bg-amber-500";
+    statusLabel = "Sin enlace Wi-Fi";
+  } else if (isNoAC) {
+    statusPillClass =
+      "bg-rose-500/12 border-rose-500/35 text-rose-600 dark:text-rose-400";
+    statusDotClass = "bg-rose-500";
+    statusLabel = "Corte AC · Respaldo";
+  } else if (hasCritical) {
+    statusPillClass =
+      "bg-rose-500/12 border-rose-500/35 text-rose-600 dark:text-rose-400";
+    statusDotClass = "bg-rose-500";
+    statusLabel = "Crítico";
+  } else if (hasWarning) {
+    statusPillClass =
+      "bg-amber-500/12 border-amber-500/30 text-amber-600 dark:text-amber-400";
+    statusDotClass = "bg-amber-500";
+    statusLabel = "Advertencia";
+  }
 
   return (
-    <header className="sticky top-0 z-40 w-full theme-nav px-4 lg:px-8 py-3 transition-all border-b border-slate-700/20 dark:border-slate-800">
-      <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-        
-        {/* Brand & Plant Status */}
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
-          <div className="flex items-center gap-3">
-            <div className="relative p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-500 shadow-sm">
-              {hasSolar ? (
-                <Sun className="w-6 h-6 animate-spin-slow text-amber-500" />
-              ) : (
-                <Zap className="w-6 h-6 text-amber-500" />
-              )}
-              <div className={`absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ${pulseDot} animate-ping`} />
+    <header className="sticky top-0 z-40 w-full glass-nav">
+      <div className="max-w-6xl mx-auto px-4 sm:px-8 min-h-[65px] py-2.5 flex flex-wrap items-center justify-between gap-3">
+        {/* Left: Brand Identity */}
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="h-9 w-9 rounded-xl bg-emerald-500/12 border border-emerald-500/25 flex items-center justify-center text-emerald-500 dark:text-emerald-400 shrink-0">
+            <LightningIcon className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-[14px] sm:text-[15px] font-extrabold tracking-tight uppercase text-[var(--text-primary)] truncate">
+                {data?.plantName || "Casa Nelson Márquez"}
+              </h1>
+              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-[var(--text-secondary)]">
+                {data?.inverterModel || "Growatt SPF 5000 ES"} · Solar
+              </span>
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-bold tracking-wide">
-                  {data?.plantName || "Casa Nelson Márquez"}
-                </h1>
-                <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-400 font-extrabold">
-                  GROWATT
-                </span>
-                {!hasSolar && (
-                  <span className="text-[10px] uppercase font-mono px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-subtle border border-slate-700/20 font-bold">
-                    Respaldo / UPS (Sin Paneles)
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-subtle flex items-center gap-1.5 mt-0.5">
-                <span>{data?.inverterModel || "Growatt SPF 5000 ES"}</span>
-                <span>•</span>
-                <span className="font-mono text-[11px]">SN: {data?.serialNumber || "AOE9CJC02D"}</span>
-              </p>
-            </div>
+            <p className="text-[11px] text-[var(--text-muted)] font-mono-num truncate">
+              Residencial · SN {data?.serialNumber || "AOE9CJC02D"}
+            </p>
           </div>
         </div>
 
-        {/* Right Action Controls */}
-        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">
-          
-          {/* Status Badge */}
-          <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs shadow-sm ${badgeStyle}`}>
-            <span className="relative flex h-2.5 w-2.5">
-              <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${pulseDot} opacity-75`} />
-              <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${pulseDot}`} />
+        {/* Right: Status & Controls Pill Cluster */}
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Live Status Pill */}
+          <div
+            className={`h-9 px-3.5 rounded-full border text-xs font-semibold flex items-center gap-2 shrink-0 ${statusPillClass}`}
+          >
+            <span className="relative flex h-2 w-2">
+              <span
+                className={`animate-ping absolute inline-flex h-full w-full rounded-full ${statusDotClass} opacity-75`}
+              />
+              <span
+                className={`relative inline-flex rounded-full h-2 w-2 ${statusDotClass}`}
+              />
             </span>
-            <span className="font-extrabold tracking-wider">{isNoAC ? "CORTE AC (RESPALDO)" : visibleAlerts.length > 0 ? (hasCritical ? "CRÍTICO (ROJO)" : "ADVERTENCIA (AMARILLO)") : "ONLINE"}</span>
-            
-            <span className="text-[11px] opacity-90 hidden md:inline">
-              ({visibleAlerts.length > 0 ? `${visibleAlerts.length} alarmas sin leer` : "Operación Óptima"})
-            </span>
+            <span>{statusLabel}</span>
+          </div>
+
+          {/* 5-Minute Auto-Refresh Countdown Pill (Non-interactive, protected cadence) */}
+          <div
+            className="h-9 px-3 rounded-full surface-pill flex items-center gap-1.5 text-xs font-mono-num text-[var(--text-secondary)] cursor-default select-none shrink-0"
+            title="Actualización automática protegida cada 5 minutos"
+          >
+            <RefreshIcon
+              className={`w-3.5 h-3.5 text-[var(--text-muted)] ${isRefreshing ? "animate-spin text-sky-400" : ""}`}
+            />
+            <span>{countdown}s</span>
           </div>
 
           {/* Bell Notifications Dropdown */}
           <div className="relative" ref={dropdownRef}>
             <button
+              type="button"
               onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-              className={`p-2 rounded-lg theme-well hover:opacity-80 transition-all border border-slate-700/20 shadow-sm relative active:scale-95 flex items-center justify-center ${
+              className={`h-9 w-9 rounded-full surface-pill flex items-center justify-center relative cursor-pointer active:scale-95 ${
                 visibleAlerts.length > 0
                   ? hasCritical
-                    ? "text-red-500 border-red-500/40"
+                    ? "text-rose-500 border-rose-500/40"
                     : "text-amber-500 border-amber-500/40"
-                  : "text-subtle"
+                  : "text-[var(--text-secondary)]"
               }`}
-              title="Notificaciones de Alarma"
+              title="Alertas del sistema"
+              aria-label="Alertas del sistema"
             >
-              <Bell className={`w-5 h-5 ${visibleAlerts.length > 0 ? "animate-bounce" : ""}`} />
+              <BellIcon className="w-[18px] h-[18px]" />
               {visibleAlerts.length > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-black text-white animate-pulse shadow-sm">
+                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold font-mono-num text-white">
                   {visibleAlerts.length}
                 </span>
               )}
             </button>
 
             {isDropdownOpen && (
-              <div className="absolute right-0 mt-3 w-80 sm:w-96 theme-card border-2 border-slate-700/40 dark:border-slate-800 shadow-2xl rounded-xl p-4.5 z-50 animate-fade-in text-xs space-y-3">
-                <div className="flex items-center justify-between pb-2.5 border-b border-slate-700/30 dark:border-slate-800">
-                  <span className="font-extrabold text-sm tracking-wide">Alertas del Sistema</span>
+              <div
+                className="absolute right-0 mt-2.5 w-80 sm:w-96 rounded-2xl border p-4 z-50 text-xs space-y-3 shadow-2xl"
+                style={{
+                  background: "var(--bg-surface-solid)",
+                  borderColor: "var(--border-hover)",
+                }}
+              >
+                <div className="flex items-center justify-between pb-2.5 border-b border-[var(--border-hairline)]">
+                  <span className="font-bold text-sm text-[var(--text-primary)]">
+                    Alertas del Sistema
+                  </span>
                   <div className="flex items-center gap-2">
                     {visibleAlerts.length > 0 && (
                       <button
+                        type="button"
                         onClick={handleClearAllAlerts}
-                        className="text-[10px] font-extrabold text-red-500 dark:text-red-400 hover:opacity-80 flex items-center gap-1 bg-red-500/10 px-2 py-1 rounded border border-red-500/20"
-                        title="Borrar todas las alarmas vistas"
+                        className="text-[11px] font-semibold text-rose-500 hover:opacity-80 flex items-center gap-1 bg-rose-500/10 px-2 py-1 rounded-lg border border-rose-500/20 cursor-pointer"
                       >
-                        <Trash2 className="w-3 h-3" />
-                        <span>Borrar todas</span>
+                        <TrashIcon className="w-3.5 h-3.5" />
+                        <span>Limpiar</span>
                       </button>
                     )}
-                    <span className="font-mono font-bold text-subtle text-[11px] bg-slate-200 dark:bg-slate-800 px-2 py-0.5 rounded-md">
-                      {visibleAlerts.length} activas
+                    <span className="font-mono-num text-[11px] text-[var(--text-muted)] bg-[var(--bg-subtle)] px-2 py-0.5 rounded-full border border-[var(--border-hairline)]">
+                      {visibleAlerts.length}
                     </span>
                   </div>
                 </div>
 
-                <div className="max-h-72 overflow-y-auto space-y-2.5 pr-1">
+                <div className="max-h-72 overflow-y-auto space-y-2 pr-0.5">
                   {visibleAlerts.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-6 text-center space-y-2">
-                      <div className="p-3 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-                        <CheckCircle2 className="w-6 h-6" />
+                      <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 flex items-center justify-center">
+                        <CheckCircleIcon className="w-5 h-5" />
                       </div>
                       <div>
-                        <span className="font-bold text-emerald-600 dark:text-emerald-400 block text-xs">Sistema Seguro</span>
-                        <span className="text-[11px] text-subtle">No hay alarmas activas o todas han sido marcadas como leídas.</span>
+                        <span className="font-semibold text-emerald-500 block text-xs">
+                          Sistema en operación normal
+                        </span>
+                        <span className="text-[11px] text-[var(--text-muted)]">
+                          No hay alarmas activas sin leer.
+                        </span>
                       </div>
                     </div>
                   ) : (
                     visibleAlerts.map((alert) => (
                       <div
                         key={alert.id}
-                        className={`p-3 rounded-lg border flex flex-col space-y-1.5 shadow-sm text-left relative group ${
+                        className={`p-3 rounded-xl border flex flex-col space-y-1 text-left relative ${
                           alert.severity === "critical"
-                            ? "bg-red-500/10 border-l-4 border-l-red-600 border-red-500/20"
-                            : "bg-amber-500/10 border-l-4 border-l-amber-500 border-amber-500/20"
+                            ? "bg-rose-500/8 border-rose-500/25"
+                            : "bg-amber-500/8 border-amber-500/25"
                         }`}
                       >
-                        <div className="flex items-center justify-between pr-6">
-                          <span className={`font-black text-xs uppercase tracking-wide ${
-                            alert.severity === "critical" ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400"
-                          }`}>
+                        <div className="flex items-center justify-between pr-6 gap-2">
+                          <span
+                            className={`font-bold text-[11px] tracking-wide ${
+                              alert.severity === "critical"
+                                ? "text-rose-500 dark:text-rose-400"
+                                : "text-amber-600 dark:text-amber-400"
+                            }`}
+                          >
                             {alert.title}
                           </span>
-                          <span className="text-[10px] font-mono text-subtle font-bold">
+                          <span className="text-[10px] font-mono-num text-[var(--text-muted)] shrink-0">
                             {(() => {
                               if (!alert.timestamp) return "";
                               try {
                                 if (!alert.timestamp.includes("T")) return alert.timestamp;
-                                return new Date(alert.timestamp).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-                              } catch (e) {
+                                return new Date(alert.timestamp).toLocaleTimeString("es-ES", {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                });
+                              } catch {
                                 return alert.timestamp;
                               }
                             })()}
                           </span>
                         </div>
-                        
-                        {/* Dismiss alert button (Top Right cross) */}
+
                         <button
+                          type="button"
                           onClick={() => handleDismissAlert(alert.id)}
-                          className="absolute top-2 right-2 p-1 text-subtle hover:text-red-500 dark:hover:text-red-400 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-md transition-all text-xs font-bold"
-                          title="Borrar alarma vista"
+                          className="absolute top-2.5 right-2.5 h-5 w-5 rounded-md flex items-center justify-center text-[var(--text-muted)] hover:text-rose-500 hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
+                          title="Descartar alerta"
                         >
                           ✕
                         </button>
 
-                        <p className="text-[11px] font-semibold text-primary/90 leading-normal pr-3">
+                        <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed pr-4">
                           {alert.message}
                         </p>
-                        <span className="text-[10px] font-mono font-bold text-subtle block pt-1 border-t border-slate-700/10">
+                        <span className="text-[10px] font-mono-num text-[var(--text-muted)] pt-1">
                           Código: {alert.code}
                         </span>
                       </div>
@@ -236,33 +269,21 @@ export default function Navbar({ data, onRefresh, isRefreshing }) {
             )}
           </div>
 
-          {/* Theme Toggle Button */}
+          {/* Theme Toggle */}
           <ThemeToggle />
 
-          {/* Auto Refresh & Counter (Fijo cada 5 minutos, no interactivo) */}
-          <div
-            className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg theme-well shadow-sm border border-slate-700/20 cursor-default select-none"
-            title="Actualización automática periódica cada 5 minutos"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-amber-500 ${isRefreshing ? "animate-spin" : ""}`} />
-            <span className="font-mono text-amber-500 font-extrabold">{countdown}s</span>
-          </div>
-
-          {/* Telegram Bot Button */}
+          {/* Telegram Bot Pill */}
           <a
             href="https://t.me/tlgnelson_bot"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-[#0088cc] hover:bg-[#0077b3] text-white transition-all shadow-sm active:scale-95 border border-sky-500/20"
-            title="Iniciar o Vincular Bot de Telegram"
+            className="h-9 px-3.5 rounded-full bg-[#26A5E4]/15 hover:bg-[#26A5E4]/25 border border-[#26A5E4]/35 text-[#0284c7] dark:text-[#38bdf8] text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 shrink-0"
+            title="Abrir @tlgnelson_bot en Telegram"
           >
-            <Send className="w-3.5 h-3.5 -rotate-45" />
-            <span>@tlgnelson_bot</span>
+            <TelegramIcon className="w-4 h-4" />
+            <span className="hidden sm:inline">Bot Telegram</span>
           </a>
-
-          
         </div>
-
       </div>
     </header>
   );

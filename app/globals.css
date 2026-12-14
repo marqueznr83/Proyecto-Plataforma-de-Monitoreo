@@ -1,137 +1,199 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
-  :root {
-    /* Default to Dark theme tokens when .dark is active */
-    --bg-main: #0b1120;
-    --bg-secondary: #0f172a;
-    --card-bg: rgba(15, 23, 42, 0.85);
-    --card-border: rgba(51, 65, 85, 0.6);
+  :root,
+  html.dark {
+    --bg-canvas: #060911;
+    --bg-nav: rgba(6, 9, 17, 0.82);
+    --bg-surface: rgba(13, 18, 31, 0.82);
+    --bg-surface-solid: #0c1220;
+    --bg-subtle: rgba(255, 255, 255, 0.035);
+    --bg-subtle-hover: rgba(255, 255, 255, 0.065);
+    --border-hairline: rgba(255, 255, 255, 0.08);
+    --border-hover: rgba(255, 255, 255, 0.18);
+    --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --card-shadow: 0 16px 40px -20px rgba(0, 0, 0, 0.75);
     --text-primary: #f8fafc;
     --text-secondary: #94a3b8;
     --text-muted: #64748b;
-    --nav-bg: rgba(11, 17, 32, 0.85);
-    --footer-bg: #070a14;
+    --track-bg: rgba(255, 255, 255, 0.075);
+    --tooltip-bg: rgba(10, 15, 28, 0.96);
+    --tooltip-border: rgba(255, 255, 255, 0.12);
+    --segment-active-bg: #ffffff;
+    --segment-active-text: #060911;
+    --glow-ok: radial-gradient(60% 42% at 50% 0%, rgba(16, 185, 129, 0.11) 0%, rgba(56, 189, 248, 0.055) 48%, transparent 100%);
+    --glow-warn: radial-gradient(60% 42% at 50% 0%, rgba(245, 158, 11, 0.14) 0%, transparent 100%);
+    --glow-crit: radial-gradient(60% 42% at 50% 0%, rgba(244, 63, 94, 0.18) 0%, transparent 100%);
+
+    /* Legacy token aliases */
+    --bg-main: var(--bg-canvas);
+    --bg-secondary: var(--bg-surface-solid);
+    --card-bg: var(--bg-surface);
+    --card-border: var(--border-hairline);
+    --nav-bg: var(--bg-nav);
+    --footer-bg: transparent;
   }
 
   html.light {
-    /* Clean High-Contrast Light Theme Tokens */
-    --bg-main: #f1f5f9;
-    --bg-secondary: #e2e8f0;
-    --card-bg: #ffffff;
-    --card-border: #cbd5e1;
+    --bg-canvas: #f5f7fb;
+    --bg-nav: rgba(245, 247, 251, 0.86);
+    --bg-surface: rgba(255, 255, 255, 0.94);
+    --bg-surface-solid: #ffffff;
+    --bg-subtle: rgba(15, 23, 42, 0.04);
+    --bg-subtle-hover: rgba(15, 23, 42, 0.075);
+    --border-hairline: rgba(15, 23, 42, 0.08);
+    --border-hover: rgba(15, 23, 42, 0.18);
+    --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    --card-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
     --text-primary: #0f172a;
-    --text-secondary: #334155;
+    --text-secondary: #475569;
     --text-muted: #64748b;
-    --nav-bg: rgba(255, 255, 255, 0.9);
-    --footer-bg: #ffffff;
+    --track-bg: rgba(15, 23, 42, 0.08);
+    --tooltip-bg: rgba(255, 255, 255, 0.98);
+    --tooltip-border: rgba(15, 23, 42, 0.12);
+    --segment-active-bg: #0f172a;
+    --segment-active-text: #ffffff;
+    --glow-ok: radial-gradient(60% 42% at 50% 0%, rgba(16, 185, 129, 0.08) 0%, rgba(56, 189, 248, 0.05) 48%, transparent 100%);
+    --glow-warn: radial-gradient(60% 42% at 50% 0%, rgba(245, 158, 11, 0.1) 0%, transparent 100%);
+    --glow-crit: radial-gradient(60% 42% at 50% 0%, rgba(244, 63, 94, 0.12) 0%, transparent 100%);
+
+    /* Legacy token aliases */
+    --bg-main: var(--bg-canvas);
+    --bg-secondary: var(--bg-surface-solid);
+    --card-bg: var(--bg-surface);
+    --card-border: var(--border-hairline);
+    --nav-bg: var(--bg-nav);
+    --footer-bg: transparent;
+  }
+
+  * {
+    border-color: var(--border-hairline);
+  }
+
+  *:focus-visible {
+    outline: 2px solid rgba(56, 189, 248, 0.55);
+    outline-offset: 2px;
   }
 }
 
 body {
-  background-color: var(--bg-main);
+  background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  font-family: var(--font-jakarta), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   min-height: 100vh;
   overflow-x: hidden;
-  transition: background-color 0.25s ease, color 0.25s ease;
+  transition: background-color 220ms cubic-bezier(0.2, 0.8, 0.2, 1), color 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-html.dark body {
-  background-image: 
-    radial-gradient(circle at 20% 10%, rgba(245, 158, 11, 0.08) 0%, transparent 45%),
-    radial-gradient(circle at 80% 60%, rgba(59, 130, 246, 0.08) 0%, transparent 45%),
-    radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.05) 0%, transparent 50%);
-  background-attachment: fixed;
+.font-mono-num {
+  font-family: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
-html.light body {
-  background-image: none;
+/* Ambient radial wash reflecting live system health */
+.ambient-ok {
+  background-image: var(--glow-ok);
+  background-repeat: no-repeat;
+}
+.ambient-warn {
+  background-image: var(--glow-warn);
+  background-repeat: no-repeat;
+}
+.ambient-crit {
+  background-image: var(--glow-crit);
+  background-repeat: no-repeat;
 }
 
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-html.dark ::-webkit-scrollbar-thumb {
-  background: #334155;
-  border-radius: 4px;
-}
-html.light ::-webkit-scrollbar-thumb {
-  background: #94a3b8;
-  border-radius: 4px;
+/* Primary elevated glass surface (rounded-3xl) */
+.surface-card {
+  position: relative;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--specular-top), var(--card-shadow);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: border-color 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+              transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+              box-shadow 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* Energy Flow Animations */
-@keyframes flowDash {
-  0% { stroke-dashoffset: 24; }
-  100% { stroke-dashoffset: 0; }
-}
-.animate-flow {
-  stroke-dasharray: 6, 6;
-  animation: flowDash 1s linear infinite;
+.surface-card-hover:hover {
+  border-color: var(--border-hover);
 }
 
-/* Alarm Pulses */
-@keyframes pulseRed {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
-  50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
-}
-@keyframes pulseYellow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.5); }
-  50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
-}
-
-.alarm-critical-pulse {
-  animation: pulseRed 1.8s infinite;
-}
-.alarm-warning-pulse {
-  animation: pulseYellow 2s infinite;
+/* Nested sub-cards (topology nodes & telemetry diagnostics) */
+.surface-subcard {
+  position: relative;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--specular-top);
+  transition: border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+              background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* Theme abstraction utility classes */
-.theme-card {
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: 1rem;
+html.light .surface-subcard {
+  background: rgba(248, 250, 252, 0.85);
+}
+
+.surface-subcard:hover {
+  border-color: var(--border-hover);
+}
+
+/* Compact interactive pill controls in navbar & filters */
+.surface-pill {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
   color: var(--text-primary);
-  transition: all 0.2s ease;
-}
-html.dark .theme-card {
-  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(12px);
-}
-html.light .theme-card {
-  box-shadow: 0 4px 15px -3px rgba(0, 0, 0, 0.05);
+  transition: background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+              border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+              transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.theme-card-hover:hover {
-  transform: translateY(-2px);
-}
-html.dark .theme-card-hover:hover {
-  border-color: rgba(245, 158, 11, 0.4);
-  box-shadow: 0 12px 35px -8px rgba(0, 0, 0, 0.7), 0 0 20px rgba(245, 158, 11, 0.1);
-}
-html.light .theme-card-hover:hover {
-  border-color: rgba(15, 23, 42, 0.3);
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+.surface-pill:hover {
+  background: var(--bg-subtle-hover);
+  border-color: var(--border-hover);
 }
 
-.theme-nav {
-  background: var(--nav-bg);
-  border-bottom: 1px solid var(--card-border);
-  backdrop-filter: blur(12px);
+/* Sticky glass top navbar */
+.glass-nav {
+  background: var(--bg-nav);
+  border-bottom: 1px solid var(--border-hairline);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
-.theme-footer {
-  background: var(--footer-bg);
-  border-top: 1px solid var(--card-border);
+/* Signature centered top-edge neon accent hairline */
+.accent-hairline {
+  position: absolute;
+  top: -1px;
+  left: 16%;
+  right: 16%;
+  height: 1.5px;
+  border-radius: 9999px;
+  pointer-events: none;
 }
 
+.accent-hairline-amber {
+  background: linear-gradient(90deg, transparent 0%, rgba(245, 158, 11, 0.85) 50%, transparent 100%);
+}
+.accent-hairline-sky {
+  background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.85) 50%, transparent 100%);
+}
+.accent-hairline-emerald {
+  background: linear-gradient(90deg, transparent 0%, rgba(16, 185, 129, 0.85) 50%, transparent 100%);
+}
+.accent-hairline-indigo {
+  background: linear-gradient(90deg, transparent 0%, rgba(129, 140, 248, 0.85) 50%, transparent 100%);
+}
+.accent-hairline-rose {
+  background: linear-gradient(90deg, transparent 0%, rgba(244, 63, 94, 0.9) 50%, transparent 100%);
+}
+
+/* Text color helpers */
+.text-primary-custom {
+  color: var(--text-primary);
+}
 .text-subtle {
   color: var(--text-secondary);
 }
@@ -139,14 +201,68 @@ html.light .theme-card-hover:hover {
   color: var(--text-muted);
 }
 
-/* Inner panels / well backgrounds */
+/* Animated marching dashes for topology energy flow */
+@keyframes flowMarch {
+  0% {
+    stroke-dashoffset: 24;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-flow-line {
+  stroke-dasharray: 6 6;
+  animation: flowMarch 1.15s linear infinite;
+}
+
+/* Subtle alarm glow */
+@keyframes pulseRose {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(244, 63, 94, 0);
+  }
+}
+
+.alarm-critical-pulse {
+  animation: pulseRose 2.2s ease-in-out infinite;
+}
+
+/* Segmented active tab */
+.segment-active {
+  background: var(--segment-active-bg);
+  color: var(--segment-active-text);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.2);
+  border-radius: 9999px;
+}
+html.light ::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.18);
+  border-radius: 9999px;
+}
+
+/* Backward-compatible aliases */
+.theme-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 1.5rem;
+  color: var(--text-primary);
+}
 .theme-well {
-  border-radius: 0.75rem;
-  border: 1px solid var(--card-border);
-}
-html.dark .theme-well {
-  background: rgba(11, 17, 32, 0.6);
-}
-html.light .theme-well {
-  background: #f8fafc;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: 1rem;
 }

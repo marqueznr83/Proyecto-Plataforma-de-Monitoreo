@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Sun, Moon } from "lucide-react";
+import { SunIcon, MoonIcon } from "@/components/PhosphorIcons";
 
 export default function ThemeToggle() {
   const [theme, setTheme] = useState("dark");
@@ -35,13 +35,15 @@ export default function ThemeToggle() {
   return (
     <button
       onClick={toggleTheme}
-      className="p-2 rounded-lg theme-well hover:opacity-80 text-amber-500 transition-all hover:scale-105 active:scale-95 shadow-sm flex items-center justify-center"
-      title={theme === "dark" ? "Cambiar a Modo Claro (Día)" : "Cambiar a Modo Oscuro (Noche)"}
+      type="button"
+      className="h-9 w-9 rounded-full surface-pill flex items-center justify-center active:scale-95 cursor-pointer shrink-0"
+      title={theme === "dark" ? "Cambiar a Modo Claro" : "Cambiar a Modo Oscuro"}
+      aria-label={theme === "dark" ? "Cambiar a Modo Claro" : "Cambiar a Modo Oscuro"}
     >
       {theme === "dark" ? (
-        <Sun className="w-4 h-4 text-amber-400" />
+        <SunIcon className="w-[18px] h-[18px] text-amber-400" />
       ) : (
-        <Moon className="w-4 h-4 text-indigo-600 font-bold" />
+        <MoonIcon className="w-[18px] h-[18px] text-indigo-600" />
       )}
     </button>
   );

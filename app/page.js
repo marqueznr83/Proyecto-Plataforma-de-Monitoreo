@@ -7,7 +7,6 @@ import ACOutageBanner from "@/components/ACOutageBanner";
 import EnergyFlowDiagram from "@/components/EnergyFlowDiagram";
 import GenerationChart from "@/components/GenerationChart";
 import TelemetryDetails from "@/components/TelemetryDetails";
-import { Zap, GitBranch } from "lucide-react";
 
 export default function Home() {
   const [data, setData] = useState(null);
@@ -16,21 +15,21 @@ export default function Home() {
   const [token, setToken] = useState("75433vd880684dfp20nav03t8zb10xp1");
   const [isDemoMode, setIsDemoMode] = useState(false);
 
-  // Custom Alarm & Inverter Configuration State
+  // Custom Alarm & Inverter Configuration State (preserved 100% intact)
   const [alarmConfig, setAlarmConfig] = useState({
     minVac: 195,
     maxVac: 250,
     lowBat: 60,
     critBat: 30,
     noAC: false,
-    hasSolar: true, // Inversor sin paneles solares por defecto (según especificación)
-    testBatSOC: 50
+    hasSolar: true,
+    testBatSOC: 50,
   });
 
-  // Telegram bot configuration
+  // Telegram bot configuration (preserved 100% intact)
   const [telegramConfig, setTelegramConfig] = useState({
     botToken: "8897443534:AAFrSoP7kbLJ3FBpoiblRhp9qgZC7I53N_0",
-    chatId: ""
+    chatId: "",
   });
 
   // Load Telegram config from localStorage on mount
@@ -46,22 +45,17 @@ export default function Home() {
     }
   }, []);
 
-  const handleUpdateTelegramConfig = (newCfg) => {
-    setTelegramConfig(newCfg);
-    localStorage.setItem("growatt_telegram_config", JSON.stringify(newCfg));
-  };
-
   const fetchTelemetry = useCallback(async () => {
     setIsRefreshing(true);
     try {
       const query = new URLSearchParams({
         token: token,
         demo: isDemoMode,
-        hasSolar: true,
+        hasSolar: alarmConfig.hasSolar,
         minVac: alarmConfig.minVac,
         maxVac: alarmConfig.maxVac,
         lowBat: alarmConfig.lowBat,
-        critBat: alarmConfig.critBat
+        critBat: alarmConfig.critBat,
       });
 
       if (telegramConfig.botToken) {
@@ -94,80 +88,88 @@ export default function Home() {
     try {
       if (!isoString.includes("T")) return isoString;
       const d = new Date(isoString);
-      return d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    } catch (e) {
+      return d.toLocaleTimeString("es-ES", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+    } catch {
       return isoString;
     }
   };
 
+  // Ambient top glow reflecting live health
+  const isOffline = data?.isOffline || false;
+  const isNoAC = !isOffline && (data?.vac === 0 || data?.gridAC?.vac === 0);
+  const ambientClass =
+    isNoAC || data?.hasCriticalAlert
+      ? "ambient-crit"
+      : isOffline || data?.hasWarningAlert
+      ? "ambient-warn"
+      : "ambient-ok";
+
   return (
-    <div className="min-h-screen flex flex-col selection:bg-amber-500 selection:text-black">
-      
-      {/* Top Navbar */}
+    <div className={`min-h-screen flex flex-col ${ambientClass}`}>
+      {/* Sticky Glass Navbar */}
       <Navbar
         data={data}
         onRefresh={fetchTelemetry}
         isRefreshing={isRefreshing}
       />
 
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-8 py-6 space-y-6">
-        
-        {/* Loading Skeleton */}
+      {/* Centered Obsidian Telemetry Container */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-5 sm:py-8 space-y-5 sm:space-y-6">
         {loading && !data ? (
-          <div className="space-y-6 animate-pulse py-12">
-            <div className="h-20 theme-card rounded-xl" />
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="h-28 theme-card rounded-xl" />
-              <div className="h-28 theme-card rounded-xl" />
-              <div className="h-28 theme-card rounded-xl" />
-              <div className="h-28 theme-card rounded-xl" />
+          <div className="space-y-5 animate-pulse">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+              <div className="h-44 surface-card rounded-3xl" />
+              <div className="h-44 surface-card rounded-3xl" />
+              <div className="h-44 surface-card rounded-3xl" />
+              <div className="h-44 surface-card rounded-3xl" />
             </div>
-            <div className="h-80 theme-card rounded-2xl" />
+            <div className="h-64 surface-card rounded-3xl" />
+            <div className="h-80 surface-card rounded-3xl" />
           </div>
         ) : (
           <>
-            {/* Top KPI Summary Cards (dynamically switches between UPS mode and Solar mode) */}
+            {/* Top 4 Hero KPI Cards */}
             <KPICards data={data} hasSolar={alarmConfig.hasSolar ?? true} />
 
             {/* High Priority Outage Banner below 4 KPI cards */}
             <ACOutageBanner data={data} />
 
-            {/* Interactive Energy Flow Diagram (clean 3-node UPS view when no solar) */}
-            <EnergyFlowDiagram data={data} hasSolar={alarmConfig.hasSolar ?? true} />
+            {/* Live Energy Flow Topology */}
+            <EnergyFlowDiagram
+              data={data}
+              hasSolar={alarmConfig.hasSolar ?? true}
+            />
 
-            {/* Historical Charts (Real 24h Telemetry: Grid AC Outages, Battery & Load) */}
-            <GenerationChart dailyHistory={data?.dailyHistory || []} hourlyData={data?.hourlyData || []} hasSolar={alarmConfig.hasSolar ?? true} />
+            {/* Interactive 24h Historical Charts */}
+            <GenerationChart
+              dailyHistory={data?.dailyHistory || []}
+              hourlyData={data?.hourlyData || []}
+              hasSolar={alarmConfig.hasSolar ?? true}
+            />
 
-            {/* Telemetry Diagnostics (Inverter AC, Battery BMS & Grid metrics) */}
-            <TelemetryDetails data={data} hasSolar={alarmConfig.hasSolar ?? true} />
+            {/* Collapsible Technical Telemetry & Diagnostics */}
+            <TelemetryDetails
+              data={data}
+              hasSolar={alarmConfig.hasSolar ?? true}
+            />
           </>
         )}
-
       </main>
 
-      
-
-      {/* Footer */}
-      <footer className="theme-footer py-6 px-4 lg:px-8 mt-auto">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-subtle">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-md bg-amber-500/15 text-amber-500 font-bold">
-              <Zap className="w-4 h-4" />
-            </div>
-            <span className="font-semibold text-primary">
-              Monitoreo Inversor Growatt • Sr. Nelson
-            </span>
-            <span>•</span>
-            <span>Última actualización: <strong className="text-amber-500 font-mono">{formatLocalTime(data?.lastUpdated)}</strong></span>
-          </div>
-
-          <div className="flex items-center gap-4">
-            
-          </div>
-        </div>
+      {/* Minimalist Telemetry Footer */}
+      <footer className="max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-mono-num text-[var(--text-muted)]">
+        <span>
+          {(data?.plantName || "CASA NELSON MÁRQUEZ").toUpperCase()} · Última muestra:{" "}
+          <strong className="text-[var(--text-secondary)] font-semibold">
+            {formatLocalTime(data?.lastUpdated)}
+          </strong>
+        </span>
+        <span>Actualización protegida cada 5 min</span>
       </footer>
-
     </div>
   );
 }
