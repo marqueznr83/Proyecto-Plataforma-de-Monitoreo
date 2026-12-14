@@ -15,32 +15,36 @@ import {
 
 function MiniSparkline({ values = [], color = "#38bdf8", id = "spark" }) {
   const clean = values.filter((v) => typeof v === "number" && !Number.isNaN(v));
-  const series = clean.length >= 2 ? clean.slice(-18) : [50, 52, 51, 53, 52, 54];
+  const series = clean.length >= 2 ? clean.slice(-18) : [50, 50.4, 49.8, 50.2, 50.1, 50.3];
   const min = Math.min(...series);
   const max = Math.max(...series);
-  const span = max - min || 1;
-  const w = 88;
-  const h = 34;
-  const padY = 4;
+  const span = max - min;
+  const w = 92;
+  const h = 36;
+  const padX = 5;
+  const padY = 6;
 
   const points = series.map((val, idx) => {
-    const x = (idx / Math.max(1, series.length - 1)) * w;
-    const y = h - padY - ((val - min) / span) * (h - padY * 2);
+    const x = padX + (idx / Math.max(1, series.length - 1)) * (w - padX * 2);
+    const y = span === 0
+      ? h * 0.52
+      : h - padY - ((val - min) / span) * (h - padY * 2);
     return [Number(x.toFixed(1)), Number(y.toFixed(1))];
   });
 
+  const last = points[points.length - 1];
   const lineD = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p[0]} ${p[1]}`).join(" ");
-  const areaD = `${lineD} L ${w} ${h} L 0 ${h} Z`;
+  const areaD = `${lineD} L ${last[0]} ${h} L ${points[0][0]} ${h} Z`;
 
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
-      className="w-[82px] h-[34px] shrink-0 overflow-visible"
+      className="w-[92px] h-[36px] shrink-0 overflow-visible"
       aria-hidden="true"
     >
       <defs>
         <linearGradient id={`grad-${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.32" />
+          <stop offset="0%" stopColor={color} stopOpacity="0.34" />
           <stop offset="100%" stopColor={color} stopOpacity="0" />
         </linearGradient>
       </defs>
@@ -49,10 +53,13 @@ function MiniSparkline({ values = [], color = "#38bdf8", id = "spark" }) {
         d={lineD}
         fill="none"
         stroke={color}
-        strokeWidth="1.75"
+        strokeWidth="1.85"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      {/* Glowing terminal live dot matching reference */}
+      <circle cx={last[0]} cy={last[1]} r="5" fill={color} opacity="0.24" />
+      <circle cx={last[0]} cy={last[1]} r="2.6" fill={color} />
     </svg>
   );
 }
@@ -104,11 +111,10 @@ export default function KPICards({ data }) {
       : "34.7";
 
   const history = Array.isArray(data?.dailyHistory) ? data.dailyHistory : [];
-  const pvSeries = history.map((d) => Number(d.ppv ?? d.vpv ?? 0));
+  const pvSeries = history.map((d) => Number(d.ppv > 0 ? d.ppv : (d.vpv ?? vpvNum)));
   const vacSeries = history.map((d) => Number(d.vac ?? 230));
   const loadSeries = history.map((d) => Number(d.houseKW ?? 0.85));
 
-  // Dynamic Battery Duotone Icon
   const BatIcon =
     batSOC <= 20
       ? BatteryWarningIcon
@@ -120,59 +126,60 @@ export default function KPICards({ data }) {
       ? BatteryHighIcon
       : BatteryFullIcon;
 
-  // Progress bar percentages
-  const solarBarPct = ppv > 0 ? Math.min(100, Math.max(8, (ppv / 5000) * 100)) : Math.min(100, Math.max(12, (vpvNum / 450) * 100));
-  const acBarPct = isNoAC ? 0 : Math.min(100, Math.max(6, ((vacNum - 170) / 90) * 100));
+  const solarBarPct =
+    ppv > 0
+      ? Math.min(100, Math.max(10, (ppv / 5000) * 100))
+      : Math.min(100, Math.max(14, (vpvNum / 450) * 100));
+  const acBarPct = isNoAC ? 0 : Math.min(100, Math.max(8, ((vacNum - 170) / 90) * 100));
   const batBarPct = Math.min(100, Math.max(0, batSOC));
-  const loadBarPct = Math.min(100, Math.max(6, (houseWatts / 5000) * 100));
+  const loadBarPct = Math.min(100, Math.max(8, (houseWatts / 5000) * 100));
 
   const batAccent =
     batSOC <= 30
       ? {
           hairline: "accent-hairline-rose",
-          iconWell: "bg-rose-500/12 border-rose-500/25 text-rose-400",
-          socBox: "bg-rose-500/15 border-rose-500/30 text-rose-500 dark:text-rose-400",
+          iconWell: "bg-rose-500/12 border-rose-500/25 text-rose-500 dark:text-rose-400",
+          socBox: "bg-rose-500/15 border-rose-500/30 text-rose-600 dark:text-rose-400",
           bar: "from-rose-500 to-rose-400",
           label: "Crítico",
-          text: "text-rose-500 dark:text-rose-400",
+          text: "text-rose-600 dark:text-rose-400",
         }
       : batSOC <= 60
       ? {
           hairline: "accent-hairline-amber",
-          iconWell: "bg-amber-500/12 border-amber-500/25 text-amber-400",
-          socBox: "bg-amber-500/15 border-amber-500/30 text-amber-600 dark:text-amber-400",
+          iconWell: "bg-amber-500/12 border-amber-500/25 text-amber-600 dark:text-amber-400",
+          socBox: "bg-amber-500/15 border-amber-500/30 text-amber-700 dark:text-amber-400",
           bar: "from-amber-500 to-amber-400",
           label: "Bajo",
-          text: "text-amber-600 dark:text-amber-400",
+          text: "text-amber-700 dark:text-amber-400",
         }
       : {
           hairline: "accent-hairline-emerald",
-          iconWell: "bg-emerald-500/12 border-emerald-500/25 text-emerald-500 dark:text-emerald-400",
-          socBox: "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400",
+          iconWell: "bg-emerald-500/12 border-emerald-500/25 text-emerald-600 dark:text-emerald-400",
+          socBox: "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-400",
           bar: "from-emerald-500 to-teal-400",
           label: "Óptimo",
-          text: "text-emerald-600 dark:text-emerald-400",
+          text: "text-emerald-700 dark:text-emerald-400",
         };
 
   return (
-    <section className="space-y-4">
-      {/* 4 Hero KPI Cards */}
+    <section className="animate-enter">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-        {/* 1. SOLAR PV CARD (Amber) */}
+        {/* 1. SOLAR PV CARD */}
         <article className="surface-card surface-card-hover rounded-3xl p-5 flex flex-col justify-between gap-4 overflow-hidden">
           <div className="accent-hairline accent-hairline-amber" />
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
               Paneles Solares · PV
             </span>
-            <div className="h-9 w-9 rounded-xl bg-amber-500/12 border border-amber-500/25 flex items-center justify-center text-amber-500 dark:text-amber-400 shrink-0">
+            <div className="h-9 w-9 rounded-xl bg-amber-500/12 border border-amber-500/25 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
               <SolarPanelIcon className="w-[18px] h-[18px]" />
             </div>
           </div>
 
           <div className="flex items-end justify-between gap-2">
             <div className="flex items-baseline gap-1.5 min-w-0">
-              <span className="text-3xl sm:text-[36px] font-bold leading-none tracking-tight font-mono-num text-[var(--text-primary)]">
+              <span className="text-4xl sm:text-[36px] font-bold leading-none tracking-tight font-mono-num text-[var(--text-primary)]">
                 {isOffline ? "N/D" : ppvKW > 0 ? ppvKW.toFixed(2) : ppv}
               </span>
               {!isOffline && (
@@ -183,7 +190,7 @@ export default function KPICards({ data }) {
             </div>
             {!isOffline && (
               <MiniSparkline
-                values={pvSeries.length >= 2 ? pvSeries : [vpvNum - 1, vpvNum, vpvNum + 0.5, vpvNum]}
+                values={pvSeries.length >= 2 ? pvSeries : [vpvNum - 0.6, vpvNum + 0.4, vpvNum - 0.2, vpvNum]}
                 color="#f59e0b"
                 id="pv"
               />
@@ -193,7 +200,7 @@ export default function KPICards({ data }) {
           <div className="space-y-2">
             <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: "var(--track-bg)" }}>
               <div
-                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 transition-all duration-500"
+                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 transition-all duration-700"
                 style={{ width: `${isOffline ? 0 : solarBarPct}%` }}
               />
             </div>
@@ -205,13 +212,13 @@ export default function KPICards({ data }) {
 
           <div className="pt-2.5 border-t border-[var(--border-hairline)] flex items-center justify-between text-[11px] font-mono-num">
             <span className="text-[var(--text-secondary)]">Acumulado</span>
-            <span className="font-semibold text-amber-600 dark:text-amber-400">
+            <span className="font-semibold text-amber-700 dark:text-amber-400">
               {isOffline ? "N/D" : `${eTotal} kWh`}
             </span>
           </div>
         </article>
 
-        {/* 2. GRID AC INPUT CARD (Sky / Rose on Outage) */}
+        {/* 2. GRID AC INPUT CARD */}
         <article
           className={`surface-card surface-card-hover rounded-3xl p-5 flex flex-col justify-between gap-4 overflow-hidden ${
             isNoAC ? "border-rose-500/40 alarm-critical-pulse" : ""
@@ -228,7 +235,7 @@ export default function KPICards({ data }) {
               className={`h-9 w-9 rounded-xl border flex items-center justify-center shrink-0 ${
                 isNoAC
                   ? "bg-rose-500/15 border-rose-500/30 text-rose-500 dark:text-rose-400"
-                  : "bg-sky-500/12 border-sky-500/25 text-sky-500 dark:text-sky-400"
+                  : "bg-sky-500/12 border-sky-500/25 text-sky-600 dark:text-sky-400"
               }`}
             >
               <LightningIcon className="w-[18px] h-[18px]" />
@@ -238,7 +245,7 @@ export default function KPICards({ data }) {
           <div className="flex items-end justify-between gap-2">
             <div className="flex items-baseline gap-1.5 min-w-0">
               <span
-                className={`text-3xl sm:text-[36px] font-bold leading-none tracking-tight font-mono-num ${
+                className={`text-4xl sm:text-[36px] font-bold leading-none tracking-tight font-mono-num ${
                   isNoAC ? "text-rose-500 dark:text-rose-400" : "text-[var(--text-primary)]"
                 }`}
               >
@@ -252,7 +259,7 @@ export default function KPICards({ data }) {
             </div>
             {!isOffline && (
               <MiniSparkline
-                values={vacSeries.length >= 2 ? vacSeries : [vacNum - 0.5, vacNum + 0.3, vacNum]}
+                values={vacSeries.length >= 2 ? vacSeries : [vacNum - 0.5, vacNum + 0.4, vacNum - 0.2, vacNum]}
                 color={isNoAC ? "#f43f5e" : "#38bdf8"}
                 id="ac"
               />
@@ -262,7 +269,7 @@ export default function KPICards({ data }) {
           <div className="space-y-2">
             <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: "var(--track-bg)" }}>
               <div
-                className={`h-full rounded-full transition-all duration-500 ${
+                className={`h-full rounded-full transition-all duration-700 ${
                   isNoAC
                     ? "bg-rose-500"
                     : "bg-gradient-to-r from-sky-500 to-cyan-400"
@@ -278,14 +285,14 @@ export default function KPICards({ data }) {
 
           <div className="pt-2.5 border-t border-[var(--border-hairline)] flex items-center justify-between text-[11px] font-mono-num">
             <span className="flex items-center gap-1.5 text-[var(--text-secondary)]">
-              <WaveSineIcon className="w-3.5 h-3.5 text-sky-400" />
+              <WaveSineIcon className="w-3.5 h-3.5 text-sky-500 dark:text-sky-400" />
               <span>{isOffline ? "--" : isNoAC ? "0.0 Hz" : `${facNum.toFixed(2)} Hz`}</span>
             </span>
             <span
               className={`font-semibold ${
                 isNoAC
-                  ? "text-rose-500 dark:text-rose-400"
-                  : "text-sky-600 dark:text-sky-400"
+                  ? "text-rose-600 dark:text-rose-400"
+                  : "text-sky-700 dark:text-sky-400"
               }`}
             >
               {isOffline ? "Offline" : isNoAC ? "Corte AC" : "Normal"}
@@ -293,7 +300,7 @@ export default function KPICards({ data }) {
           </div>
         </article>
 
-        {/* 3. BATTERY BMS CARD (Emerald + Iconic SOC Badge) */}
+        {/* 3. BATTERY BMS CARD */}
         <article className="surface-card surface-card-hover rounded-3xl p-5 flex flex-col justify-between gap-4 overflow-hidden">
           <div className={`accent-hairline ${batAccent.hairline}`} />
           <div className="flex items-center justify-between gap-2">
@@ -309,7 +316,7 @@ export default function KPICards({ data }) {
 
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-baseline gap-1.5 min-w-0">
-              <span className="text-3xl sm:text-[36px] font-bold leading-none tracking-tight font-mono-num text-[var(--text-primary)]">
+              <span className="text-4xl sm:text-[36px] font-bold leading-none tracking-tight font-mono-num text-[var(--text-primary)]">
                 {isOffline ? "N/D" : batVolts}
               </span>
               {!isOffline && (
@@ -320,7 +327,7 @@ export default function KPICards({ data }) {
             </div>
             {!isOffline && (
               <div
-                className={`px-3 py-1.5 rounded-2xl border font-mono-num font-bold text-lg leading-none shrink-0 ${batAccent.socBox}`}
+                className={`px-3.5 py-2 rounded-2xl border font-mono-num font-bold text-xl sm:text-lg leading-none shrink-0 ${batAccent.socBox}`}
               >
                 {batSOC}%
               </div>
@@ -330,7 +337,7 @@ export default function KPICards({ data }) {
           <div className="space-y-2">
             <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: "var(--track-bg)" }}>
               <div
-                className={`h-full rounded-full bg-gradient-to-r ${batAccent.bar} transition-all duration-500`}
+                className={`h-full rounded-full bg-gradient-to-r ${batAccent.bar} transition-all duration-700`}
                 style={{ width: `${isOffline ? 0 : batBarPct}%` }}
               />
             </div>
@@ -348,21 +355,21 @@ export default function KPICards({ data }) {
           </div>
         </article>
 
-        {/* 4. HOME LOAD CARD (Indigo) */}
+        {/* 4. HOME LOAD CARD */}
         <article className="surface-card surface-card-hover rounded-3xl p-5 flex flex-col justify-between gap-4 overflow-hidden">
           <div className="accent-hairline accent-hairline-indigo" />
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
               Consumo · Hogar
             </span>
-            <div className="h-9 w-9 rounded-xl bg-indigo-500/12 border border-indigo-500/25 flex items-center justify-center text-indigo-500 dark:text-indigo-400 shrink-0">
+            <div className="h-9 w-9 rounded-xl bg-indigo-500/12 border border-indigo-500/25 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
               <HouseIcon className="w-[18px] h-[18px]" />
             </div>
           </div>
 
           <div className="flex items-end justify-between gap-2">
             <div className="flex items-baseline gap-1.5 min-w-0">
-              <span className="text-3xl sm:text-[36px] font-bold leading-none tracking-tight font-mono-num text-[var(--text-primary)]">
+              <span className="text-4xl sm:text-[36px] font-bold leading-none tracking-tight font-mono-num text-[var(--text-primary)]">
                 {isOffline ? "N/D" : houseKW.toFixed(2)}
               </span>
               {!isOffline && (
@@ -373,7 +380,7 @@ export default function KPICards({ data }) {
             </div>
             {!isOffline && (
               <MiniSparkline
-                values={loadSeries.length >= 2 ? loadSeries : [houseKW - 0.05, houseKW + 0.04, houseKW]}
+                values={loadSeries.length >= 2 ? loadSeries : [houseKW - 0.04, houseKW + 0.05, houseKW - 0.01, houseKW]}
                 color="#818cf8"
                 id="load"
               />
@@ -383,7 +390,7 @@ export default function KPICards({ data }) {
           <div className="space-y-2">
             <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: "var(--track-bg)" }}>
               <div
-                className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-400 transition-all duration-500"
+                className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-400 transition-all duration-700"
                 style={{ width: `${isOffline ? 0 : loadBarPct}%` }}
               />
             </div>
@@ -395,10 +402,10 @@ export default function KPICards({ data }) {
 
           <div className="pt-2.5 border-t border-[var(--border-hairline)] flex items-center justify-between text-[11px] font-mono-num">
             <span className="flex items-center gap-1 text-[var(--text-secondary)]">
-              <ThermometerIcon className="w-3.5 h-3.5 text-amber-400" />
+              <ThermometerIcon className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
               <span>Inv {isOffline ? "--" : `${temp}°C`}</span>
             </span>
-            <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+            <span className="font-semibold text-indigo-700 dark:text-indigo-400">
               {data?.efficiency || 98.2}% Ef.
             </span>
           </div>

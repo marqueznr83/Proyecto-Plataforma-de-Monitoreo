@@ -161,7 +161,7 @@ export default function Home() {
       </main>
 
       {/* Minimalist Telemetry Footer */}
-      <footer className="max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-mono-num text-[var(--text-muted)]">
+      <footer className="max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-2 text-[11px] font-mono-num text-[var(--text-muted)]">
         <span>
           {(data?.plantName || "CASA NELSON MÁRQUEZ").toUpperCase()} · Última muestra:{" "}
           <strong className="text-[var(--text-secondary)] font-semibold">
